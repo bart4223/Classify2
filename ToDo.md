@@ -1,7 +1,7 @@
 # Classify - ToDo
 
 Status: `[ ]` open, `[~]` in progress, `[x]` done. Every phase is delivered on its own and tested
-by Nils before the next one starts.
+by Bart4223 before the next one starts.
 
 ## Decisions so far
 
@@ -17,7 +17,7 @@ by Nils before the next one starts.
 
 - [x] Read the old source (JavaFX, 1,750 lines; external library Uniwork is not needed any more)
 - [x] README.md and ToDo.md
-- [ ] Nils confirms the plan, then Phase 1 starts
+- [ ] Bart4223 confirms the plan, then Phase 1 starts
 
 ## Phase 1 - Core: steps and algorithms
 
