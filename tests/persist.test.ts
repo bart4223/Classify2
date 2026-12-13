@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { MAX_SAVED_XML, OFF_STATE, parseState, SaveGate, STATE_VERSION, stateToSave } from "../src/core/persist.ts";
 import type { SavedState } from "../src/core/persist.ts";
 
-const on: SavedState = { version: STATE_VERSION, restore: true, xml: "<a/>", tickEnabled: false, interval: 7 };
+const on: SavedState = { version: STATE_VERSION, restore: true, xml: "<a/>", tickEnabled: false, interval: 7, modern: true };
 
 test("parseState accepts a good state and rejects wrong shapes", () => {
   assert.deepEqual(parseState({ ...on }), on);
@@ -19,6 +19,8 @@ test("parseState repairs single broken fields", () => {
   assert.equal(parseState({ ...on, interval: NaN })!.interval, 5);
   assert.equal(parseState({ ...on, interval: "7" })!.interval, 5);
   assert.equal(parseState({ ...on, tickEnabled: 1 })!.tickEnabled, true);
+  assert.equal(parseState({ ...on, modern: "yes" })!.modern, false);
+  assert.equal(parseState({ ...on, modern: undefined })!.modern, false);
   assert.equal(parseState({ ...on, xml: 42 })!.xml, "");
   assert.equal(parseState({ ...on, xml: "x".repeat(MAX_SAVED_XML + 1) })!.xml, "");
 });

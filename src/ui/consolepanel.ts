@@ -9,6 +9,11 @@ export class ConsolePanel {
   private readonly out: HTMLElement;
   private readonly input: HTMLInputElement;
   private readonly history = new CommandHistory();
+  private readonly typed: HTMLElement;
+  private readonly sug: HTMLElement;
+  private readonly actions: () => AppActions;
+  /** The proposal shown in grey behind the typed text ("" for none). Right arrow accepts it. */
+  private proposal = "";
 
   constructor(root: HTMLElement, actions: () => AppActions, onRun: (line: string, ok: boolean, text: string) => void) {
     this.root = root;
@@ -17,6 +22,13 @@ export class ConsolePanel {
     if (!out || !input) throw new Error("The console markup is missing in page.html");
     this.out = out;
     this.input = input;
+    this.actions = actions;
+    const typed = root.querySelector<HTMLElement>(".con-typed");
+    const sug = root.querySelector<HTMLElement>(".con-sug");
+    if (!typed || !sug) throw new Error("The console proposal markup is missing in page.html");
+    this.typed = typed;
+    this.sug = sug;
+    input.addEventListener("input", () => this.updateProposal());
     root.querySelector<HTMLElement>(".con-x")?.addEventListener("click", () => this.hide());
     root.addEventListener("click", (e) => {
       if (window.getSelection()?.toString()) return; // do not steal the focus while text is selected
@@ -30,6 +42,7 @@ export class ConsolePanel {
         e.preventDefault();
         const line = input.value;
         input.value = "";
+        this.updateProposal();
         if (!line.trim()) return;
         this.history.add(line);
         this.print(`> ${line}`, "cmd");
@@ -41,17 +54,44 @@ export class ConsolePanel {
         const c = COMMANDS.complete(actions(), input.value);
         input.value = c.line;
         if (c.options.length > 0) this.print(c.options.join("   "), "hint");
+        this.updateProposal();
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
         const l = this.history.older();
         if (l !== undefined) input.value = l;
+        this.updateProposal();
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
         input.value = this.history.newer();
+        this.updateProposal();
+      } else if (e.key === "ArrowRight" && this.proposal && input.selectionStart === input.value.length) {
+        e.preventDefault();
+        input.value += this.proposal;
+        this.updateProposal();
       } else if (e.key === "Escape") {
         this.hide();
       }
     });
+  }
+
+  /** Works out what could follow the typed text and shows it in grey. */
+  private updateProposal(): void {
+    const value = this.input.value;
+    let p = "";
+    if (value.trim()) {
+      const c = COMMANDS.complete(this.actions(), value);
+      if (c.options.length === 0) {
+        if (c.line.length > value.length && c.line.toLowerCase().startsWith(value.toLowerCase())) p = c.line.slice(value.length);
+      } else {
+        // several candidates: propose the first one that is a plain word
+        const partial = /\s$/.test(value) ? "" : (value.split(/\s+/).pop() ?? "");
+        const first = c.options.find((o) => !/\s/.test(o));
+        if (first) p = first.slice(partial.length);
+      }
+    }
+    this.proposal = p;
+    this.typed.textContent = value;
+    this.sug.textContent = p;
   }
 
   get visible(): boolean {

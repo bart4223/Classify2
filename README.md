@@ -18,6 +18,7 @@ also runs as a Mac app. The old XML sample files still load unchanged.
 - A small console with Tab completion and history (all commands are also on the buttons and in the Mac menu)
 - "Restore on start": the app comes back with the last configuration and settings
 - The logs of all windows can be saved as a text file
+- "Modern look" checkbox: a lighter, rounded look next to the classic grey one
 - Runs as a Mac app, with its own icon and menu
 
 ## Algorithms
@@ -41,7 +42,7 @@ also runs as a Mac app. The old XML sample files still load unchanged.
 4. In every window: Bar or Point view, counters (steps, comparisons, swaps, writes) and its own log.
 5. Colours: orange = compared, red = swapped or written, blue = sorted.
 6. **Save Log** writes the logs of all windows into one text file.
-7. **Restore on start** (off by default) loads the last configuration, tick mode and interval again the next time.
+7. **Restore on start** (off by default) loads the last configuration, tick mode, interval and look again the next time.
 
 ### Console
 
@@ -65,6 +66,7 @@ through the history, Esc closes it. Commands can be abbreviated as long as that 
 | `clearlog` | Clear all logs |
 | `show`, `close` | Show or hide all windows |
 | `restore on\|off` | Restore on start |
+| `look classic\|modern` | Switch the look |
 | `savelog` | Save the logs as a text file |
 
 ### Mac app

@@ -14,9 +14,11 @@ export type SavedState = {
   xml: string;
   tickEnabled: boolean;
   interval: number;
+  /** The modern look (checkbox "Modern look"). */
+  modern: boolean;
 };
 
-export const OFF_STATE: SavedState = { version: STATE_VERSION, restore: false, xml: "", tickEnabled: true, interval: 5 };
+export const OFF_STATE: SavedState = { version: STATE_VERSION, restore: false, xml: "", tickEnabled: true, interval: 5, modern: false };
 
 /** Checks data from the store. Anything broken gives null; numbers out of range are clamped. */
 export function parseState(raw: unknown): SavedState | null {
@@ -28,7 +30,8 @@ export function parseState(raw: unknown): SavedState | null {
   const tickEnabled = typeof r.tickEnabled === "boolean" ? r.tickEnabled : true;
   let interval = typeof r.interval === "number" && Number.isFinite(r.interval) ? Math.round(r.interval) : 5;
   interval = Math.min(MAX_TICK_INTERVAL, Math.max(1, interval));
-  return { version: STATE_VERSION, restore: r.restore, xml, tickEnabled, interval };
+  const modern = typeof r.modern === "boolean" ? r.modern : false;
+  return { version: STATE_VERSION, restore: r.restore, xml, tickEnabled, interval, modern };
 }
 
 /** What gets stored: with "restore" off only the flag, so nothing of the work stays behind. */

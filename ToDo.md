@@ -29,6 +29,13 @@ by Bart4223 before the next one starts.
 - In step by step mode Run is disabled and Step is used. Mode and interval can be changed in the controller at any time
 - Running stops by itself when every window is sorted. Init stops, creates new data and keeps the logs
 - Chart colours: orange = compared, red = swapped or written, green = bars, blue = sorted. The grey dot blinks while running
+- The console, the buttons and the application menu all run the same commands from one table (`src/core/commands.ts`), so
+  they cannot drift apart. Commands can be abbreviated when unique (`ste` = `step`). Tab completes, arrow keys walk the history
+- "Restore on start" is off by default. It saves the loaded configuration text, tick mode and interval. When it is off nothing
+  else is kept (switching it off clears what was saved). The state lives in the private db document of the user and in
+  localStorage; broken data is ignored, numbers are clamped. Saving waits for a pause of 0.8 s and writes only changes
+- Cmd+Q and the About/Settings items come from Claude's own first menu of the Mac app; the Classify menu adds File/Run/Windows
+  items and keeps the Edit menu (so copy and paste work)
 - Phase 5 (extras) is definitely part of the project
 
 ## Phase 0 - Preparation
@@ -78,10 +85,15 @@ Milestone: sample 04 (SlowSort, Bubble, Quick on the same data) runs side by sid
 
 ## Phase 4 - Console, restore, Mac app
 
-- [ ] Small console in the app (commands from one table, help and autocomplete from the same table)
-- [ ] "Restore on start" checkbox, saved state per user (default off)
-- [ ] Mac app polish: dock icon, application menu, quit with Cmd+Q
-- [ ] Download of the log as text
+- [x] Small console in the app (commands from one table, help and autocomplete from the same table)
+- [x] "Restore on start" checkbox, saved state per user (default off)
+- [x] Mac app polish: dock icon, application menu (Cmd+Q comes from Claude's own menu)
+- [x] Download of the log as text ("Save Log" button and `savelog` command)
+- [x] "Modern look" checkbox (rounded light look, `look classic|modern`); it is part of the restored settings
+
+Milestone: everything can be done from the console; with "Restore on start" the app comes back as it was left.
+(Done: 135 tests plus a browser check with a fake clock and fake db, user, downloads and desktop capabilities.
+The menu and its keys only exist in the installed Mac app and still have to be tested there.)
 
 ## Phase 5 - Extras
 

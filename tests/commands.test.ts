@@ -27,6 +27,7 @@ function fake(loaded = true): { a: AppActions; calls: string[] } {
     showAll: () => void calls.push("show"),
     closeAll: () => void calls.push("close"),
     setRestore: rec("restore"),
+    setLook: rec("look"),
     saveLog: rec("savelog"),
     status: () => "status text",
   };
@@ -50,15 +51,16 @@ test("commands reach the application", () => {
   assert.equal(COMMANDS.execute(a, "mode BAR").text, "did mode");
   assert.equal(COMMANDS.execute(a, "restore on").text, "did restore");
   assert.equal(COMMANDS.execute(a, "sample 3").text, "did sample");
+  assert.equal(COMMANDS.execute(a, "look MODERN").text, "did look");
   assert.deepEqual(calls, [
-    "run", "step 1", "step 25", "interval 10", "tick false", "mode point 2", "mode bar undefined", "restore true", "sample 3",
+    "run", "step 1", "step 25", "interval 10", "tick false", "mode point 2", "mode bar undefined", "restore true", "sample 3", "look true",
   ]);
 });
 
 test("bad arguments are refused before the application is touched", () => {
   const { a, calls } = fake();
   for (const line of ["step 0", "step x", "step 100001", "interval 0", "interval 1001", "interval 1.5", "tick maybe",
-    "mode line", "mode bar 3", "mode bar 0", "restore", "sample", "step 1 2"]) {
+    "look fancy", "look", "mode line", "mode bar 3", "mode bar 0", "restore", "sample", "step 1 2"]) {
     assert.equal(COMMANDS.execute(a, line).ok, false, line);
   }
   assert.deepEqual(calls, []);

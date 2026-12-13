@@ -26,6 +26,7 @@ export type AppActions = {
   showAll(): void;
   closeAll(): void;
   setRestore(on: boolean): string;
+  setLook(modern: boolean): string;
   saveLog(): string;
   status(): string;
 };
@@ -153,6 +154,18 @@ export const COMMANDS: CommandTable<AppActions> = new CommandTable<AppActions>([
     min: 1,
     complete: (_a, i) => (i === 0 ? ["on", "off"] : []),
     run: (a, args) => a.setRestore(onOff(args[0])),
+  },
+  {
+    name: "look",
+    usage: "classic|modern",
+    help: "Switch between the classic grey look and the modern look.",
+    min: 1,
+    complete: (_a, i) => (i === 0 ? ["classic", "modern"] : []),
+    run: (a, args) => {
+      const l = args[0].toLowerCase();
+      if (l !== "classic" && l !== "modern") throw new Error('Look must be "classic" or "modern".');
+      return a.setLook(l === "modern");
+    },
   },
   { name: "savelog", usage: "", help: "Save the logs of all windows as a text file.", run: (a) => (needLoaded(a), a.saveLog()) },
 ]);

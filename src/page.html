@@ -50,7 +50,40 @@
   .con-line.err { color: #ff9b8f; }
   .con-line.hint { color: #c9c36a; }
   .con-row { display: flex; gap: 8px; align-items: center; padding: 4px 10px 8px; border-top: 1px solid #555; }
-  .con-in { flex: 1; background: #1f1f1f; color: #fff; border: 1px solid #666; padding: 4px 6px; font: inherit; }
+  .con-field { position: relative; flex: 1; background: #1f1f1f; }
+  .con-ghost { position: absolute; inset: 0; padding: 4px 6px; border: 1px solid transparent; white-space: pre; overflow: hidden; pointer-events: none; }
+  .con-typed { visibility: hidden; }
+  .con-sug { color: #7d7d7d; }
+  .con-in { position: relative; width: 100%; background: transparent; color: #fff; border: 1px solid #666; padding: 4px 6px; font: inherit; }
+  /* ---- modern look: same markup, other paint ---- */
+  body.modern { --accent: #3b6df0; --ink: #1d2433; --muted: #6b7385; --line: #dfe3ec;
+                font-family: ui-sans-serif, -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif; background: #f3f5f9; color: var(--ink); }
+  body.modern button { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 5px 13px;
+                       box-shadow: 0 1px 2px rgba(20,30,60,.06); cursor: pointer; transition: background .12s, box-shadow .12s; }
+  body.modern button:hover:not(:disabled) { background: #eef2fd; box-shadow: 0 2px 6px rgba(59,109,240,.18); }
+  body.modern button:disabled { opacity: .4; cursor: default; }
+  body.modern input[type=number], body.modern input[type=text] { border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+  body.modern input[type=checkbox], body.modern input[type=radio] { accent-color: var(--accent); }
+  body.modern #controller { background: rgba(255,255,255,.82); backdrop-filter: blur(10px); color: var(--ink);
+                            border-bottom: 1px solid var(--line); box-shadow: 0 2px 14px rgba(20,30,60,.07); }
+  body.modern #controller h1 { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+  body.modern #message { color: var(--muted); }
+  body.modern .panel { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+                       box-shadow: 0 6px 24px rgba(20,30,60,.10); }
+  body.modern .ph { background: #f7f8fc; color: var(--ink); border-bottom: 1px solid var(--line); padding: 7px 8px 7px 14px; }
+  body.modern .ps { color: var(--muted); }
+  body.modern .px { border-radius: 6px; padding: 0 7px; }
+  body.modern canvas.chart { border: 1px solid var(--line); border-radius: 8px; }
+  body.modern .counts { color: var(--muted); }
+  body.modern textarea { border: 1px solid var(--line); border-radius: 8px; }
+  body.modern .plog, body.modern .cfg-log { background: #f3f5f9; }
+  body.modern .cfg-xml, body.modern .cfg-help { background: #fafbfe; border-radius: 8px; border-color: var(--line); }
+  body.modern #console { background: #171b26; border-top: 1px solid #2c3345; }
+  body.modern .con-bar { background: #20263a; border-radius: 0; }
+  body.modern .con-field { background: #0f121a; border-radius: 8px; }
+  body.modern .con-in { border: 1px solid #2c3345; border-radius: 8px; }
+  body.modern .con-row { border-top: 1px solid #2c3345; }
+  body.modern .con-x { background: transparent; color: #fff; border-color: transparent; box-shadow: none; }
 </style>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
 </head>
@@ -69,6 +102,7 @@
     <button id="bConsole" type="button">Console</button>
     <label><input id="cTick" type="checkbox"> Tick generator</label>
     <label>Interval <input id="iInterval" type="number" min="1" max="1000" value="5"> x 10 ms = <span id="sMs">50</span> ms</label>
+    <label title="Rounded, light look with soft shadows"><input id="cModern" type="checkbox"> Modern look</label>
     <label title="Load the last configuration and settings again when the app starts"><input id="cRestore" type="checkbox"> Restore on start</label>
   </div>
   <div id="message"></div>
@@ -76,9 +110,9 @@
 <main id="workspace"></main>
 
 <section id="console" hidden aria-label="Console">
-  <div class="con-bar"><b>Console</b> <span>Tab completes, arrow keys walk through the history, type help</span><button class="con-x" type="button" title="Close the console">×</button></div>
+  <div class="con-bar"><b>Console</b> <span>Tab completes, arrow keys walk through the history, type help. Right arrow takes the grey proposal</span><button class="con-x" type="button" title="Close the console">×</button></div>
   <div class="con-out"></div>
-  <div class="con-row"><span>&gt;</span><input class="con-in" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="help"></div>
+  <div class="con-row"><span>&gt;</span><div class="con-field"><div class="con-ghost" aria-hidden="true"><span class="con-typed"></span><span class="con-sug"></span></div><input class="con-in" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="help"></div></div>
 </section>
 
 <template id="tplConfig">

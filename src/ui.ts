@@ -41,6 +41,7 @@ const bStep = $<HTMLButtonElement>("bStep");
 const bSaveLog = $<HTMLButtonElement>("bSaveLog");
 const cTick = $<HTMLInputElement>("cTick");
 const cRestore = $<HTMLInputElement>("cRestore");
+const cModern = $<HTMLInputElement>("cModern");
 const iInterval = $<HTMLInputElement>("iInterval");
 
 const config = new ConfigPanel(workspace, $<HTMLTemplateElement>("tplConfig"));
@@ -69,6 +70,7 @@ function currentState(): SavedState {
     xml: config.loadedXml,
     tickEnabled: session?.tickEnabled ?? OFF_STATE.tickEnabled,
     interval: session?.interval ?? OFF_STATE.interval,
+    modern: cModern.checked,
   };
 }
 
@@ -190,6 +192,15 @@ function doRestore(on: boolean): string {
     : "Nothing is restored when the app starts. What was saved is cleared.";
 }
 
+function doLook(modern: boolean): string {
+  cModern.checked = modern;
+  document.body.classList.toggle("modern", modern);
+  // the windows may have moved their lowest edge a little (other padding)
+  fitWorkspace(workspace);
+  scheduleSave();
+  return modern ? "Modern look." : "Classic look.";
+}
+
 function doSaveLog(): string {
   const s = need();
   if (!downloads) throw new Error("Saving files is not available in this view.");
@@ -217,6 +228,7 @@ function doStatus(): string {
     parts.push(s.running ? "running" : "not running");
     parts.push(s.tickEnabled ? `tick generator on, ${s.interval} x ${TICK_UNIT_MS} ms` : "step by step");
   }
+  parts.push(`look: ${cModern.checked ? "modern" : "classic"}`);
   parts.push(`restore on start: ${cRestore.checked ? "on" : "off"} (${store ? (store.kind === "db" ? "saved in your account" : "saved in this browser") : "storage not ready"})`);
   return parts.join("\n");
 }
@@ -256,6 +268,7 @@ const actions: AppActions = {
   showAll: () => panels.forEach((p) => p.panel.show()),
   closeAll: () => panels.forEach((p) => p.panel.hide()),
   setRestore: doRestore,
+  setLook: doLook,
   saveLog: doSaveLog,
   status: doStatus,
 };
@@ -305,6 +318,7 @@ $("bClearLog").addEventListener("click", () => runCommand("clearlog"));
 bSaveLog.addEventListener("click", () => runCommand("savelog"));
 $("bConsole").addEventListener("click", () => consolePanel.toggle());
 cTick.addEventListener("change", () => runCommand(`tick ${cTick.checked ? "on" : "off"}`));
+cModern.addEventListener("change", () => runCommand(`look ${cModern.checked ? "modern" : "classic"}`));
 cRestore.addEventListener("change", () => runCommand(`restore ${cRestore.checked ? "on" : "off"}`));
 iInterval.addEventListener("input", () => {
   if (!session) return;
@@ -342,6 +356,7 @@ function frame(now: number): void {
 async function restore(s: Store): Promise<void> {
   const saved = await s.load();
   cRestore.checked = saved?.restore ?? false;
+  if (saved?.restore && saved.modern) doLook(true);
   // someone who already loaded something while we were waiting keeps what they did
   if (saved?.restore && saved.xml && config.loadedXml === "") {
     if (config.loadText(saved.xml)) {
