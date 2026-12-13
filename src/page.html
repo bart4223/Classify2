@@ -4,32 +4,59 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Classify</title>
-<meta name="claude:search" content="Classify compares sorting algorithms such as bubble sort, quick sort, merge sort and slow sort. This early version shows a table with the number of comparisons, swaps and writes each algorithm needs for the same start data. Plain grey page with one table, similar to a sorting visualizer.">
+<meta name="claude:search" content="Classify compares sorting algorithms such as bubble sort, quick sort, merge sort and slow sort. This early version has a configuration page: pick one of four samples or open an XML file, load it, and see a table with the comparisons, swaps and writes each algorithm needs. Plain grey page with a text area, buttons and a log, similar to a sorting visualizer's setup dialog.">
 <style>
-  body { font: 14px system-ui, sans-serif; margin: 24px; background: #e6e6e6; color: #222; }
+  :root { color-scheme: light; }
+  body { font: 14px system-ui, sans-serif; margin: 20px; background: #e6e6e6; color: #222; }
   h1 { margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
   p.note { margin: 0 0 16px; color: #555; }
-  .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
-  label { display: flex; gap: 6px; align-items: center; }
-  input[type=number] { width: 70px; }
+  .cols { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .panel { background: #c9c9c9; border: 1px solid #aaa; padding: 12px; box-sizing: border-box; }
+  #config { width: 620px; max-width: 100%; }
+  #result { flex: 1; min-width: 360px; background: #d8d8d8; }
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  button { padding: 5px 12px; }
+  textarea { width: 100%; box-sizing: border-box; font: 12px ui-monospace, Menlo, monospace; background: #f2f2f2; border: 1px solid #999; }
+  #xml { height: 330px; }
+  #log { height: 90px; background: #a8a8a8; margin-top: 8px; }
+  #help { display: none; white-space: pre-wrap; background: #f2f2f2; border: 1px solid #999; padding: 8px; margin-top: 8px;
+          font: 12px ui-monospace, Menlo, monospace; max-height: 330px; overflow: auto; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 0 0 12px; }
+  dt { color: #555; } dd { margin: 0; }
   table { border-collapse: collapse; background: #fff; }
-  th, td { padding: 6px 12px; border: 1px solid #bbb; text-align: right; }
-  th:first-child, td:first-child { text-align: left; }
+  th, td { padding: 5px 10px; border: 1px solid #bbb; text-align: right; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
   tr.ok td:last-child { color: #176b2c; }
   tr.bad td:last-child { color: #b00020; font-weight: 600; }
+  #table { overflow-x: auto; }
+  #empty { color: #555; }
 </style>
 </head>
 <body>
 <h1>Classify</h1>
-<p class="note">Phase 1: core only (steps, algorithms, generator). The windows follow in phase 3.
-Below every algorithm sorts the same common data (Scenario 3) once.</p>
-<div class="bar">
-  <label>Count <input id="count" type="number" min="1" max="1000" value="30"></label>
-  <label>MaxValue <input id="max" type="number" min="1" value="100"></label>
-  <label>Scenario <select id="scenario"></select></label>
-  <button id="run">Run all</button>
+<p class="note">Phase 2: configuration. Load a sample or a file; the table shows every item sorting its start data once.
+The windows with the animation follow in phase 3.</p>
+<div class="cols">
+  <div class="panel" id="config">
+    <h2>Configuration</h2>
+    <div class="buttons" id="sampleButtons"></div>
+    <div class="buttons">
+      <button id="openFile">Load file...</button>
+      <button id="load"><b>Load</b></button>
+      <button id="helpBtn">Help</button>
+      <input id="file" type="file" hidden>
+    </div>
+    <textarea id="xml" spellcheck="false" placeholder="Pick a sample, open a file or paste a configuration here."></textarea>
+    <div id="help"></div>
+    <textarea id="log" readonly></textarea>
+  </div>
+  <div class="panel" id="result">
+    <h2>Loaded configuration</h2>
+    <div id="summary"><span id="empty">Nothing loaded yet.</span></div>
+    <div id="table"></div>
+  </div>
 </div>
-<div id="out"></div>
 <!--SCRIPT-->
 </body>
 </html>

@@ -6,3 +6,17 @@ export { SortRun } from "./run.ts";
 export type { SortRunOptions } from "./run.ts";
 export { seeded } from "./random.ts";
 export type { Random } from "./random.ts";
+export { parseXml, XmlError } from "./xml.ts";
+export type { XmlElement } from "./xml.ts";
+export {
+  parseConfig,
+  configHelp,
+  tickMilliseconds,
+  DEFAULT_COUNT,
+  DEFAULT_MAX_VALUE,
+  DEFAULT_TICK_ENABLED,
+  DEFAULT_TICK_INTERVAL,
+  MAX_TICK_INTERVAL,
+  TICK_UNIT_MS,
+} from "./config.ts";
+export type { ClassifyConfig, ItemConfig, ConfigResult } from "./config.ts";

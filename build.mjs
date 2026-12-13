@@ -9,6 +9,7 @@ const result = await build({
   target: "es2022",
   write: false,
   minify: false,
+  loader: { ".xml": "text" },
 });
 
 const script = result.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");

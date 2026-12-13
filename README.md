@@ -31,7 +31,8 @@ also runs as a Mac app. The old XML sample files still load unchanged.
 
 ## Configuration
 
-A configuration is an XML file:
+A configuration is an XML file. Everything except the items is optional (defaults: 42 elements, max value 400,
+tick generator on, interval 5). Problems are reported with line numbers:
 
 ```xml
 <ClassifyManager>
@@ -75,7 +76,8 @@ A configuration is an XML file:
 ## Development
 
 - TypeScript, bundled with esbuild into one HTML file (`dist/Classify.html`)
-- Core without DOM (`src/core`: steps, generator, algorithms, run; config follows), tested with `node:test`
+- Core without DOM (`src/core`: steps, generator, algorithms, run, xml, config), tested with `node:test`
+- `samples/` holds the four old sample files, unchanged. They are test data and built-in samples
 - `npm install`, `npm test`, `npm run check` (types), `npm run build`
 - UI separated (`ui.ts`, `page.html`), checked in the browser with Playwright
 - Algorithms produce a list of steps (compare, swap, write) that the UI replays. This makes

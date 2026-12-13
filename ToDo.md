@@ -17,6 +17,10 @@ by Bart4223 before the next one starts.
 - Insertion sort has no sentinel element (the old one added a 0 at the front of the list while sorting)
 - Compare steps against a held value (pivot, insertion key) use index -1, merge sort compares use the source positions
 - Stepping back is already part of the core (SortRun.back); phase 5 only adds the buttons
+- Config: bad numbers are errors with line numbers (the old app silently used 0); all problems are listed at once; unknown or
+  doubled elements only give warnings. Defaults for missing parts are the ones of the old app (42 elements, max 400, tick
+  generator on) and interval 5 as in all samples. Limits: Count 1 to 1000, Interval 1 to 1000, at least one Item
+- The help text is generated from the algorithm and scenario tables, so it cannot get out of date
 - Phase 5 (extras) is definitely part of the project
 
 ## Phase 0 - Preparation
@@ -43,13 +47,13 @@ Milestone: `npm test` is green for all algorithms. (Done: 60 tests; `dist/Classi
 
 Goal: load the old configuration files.
 
-- [ ] Small XML reader in the core (no DOM, works in node and browser)
-- [ ] Config model: name, description, count, max value, tick generator, items
-- [ ] Validation with clear error messages (unknown algorithm or scenario, bad numbers)
-- [ ] The four old samples as test fixtures
-- [ ] Built-in samples to pick from, load from file (file dialog without filter)
+- [x] Small XML reader in the core (no DOM, works in node and browser)
+- [x] Config model: name, description, count, max value, tick generator, items
+- [x] Validation with clear error messages (unknown algorithm or scenario, bad numbers)
+- [x] The four old samples as test fixtures
+- [x] Built-in samples to pick from, load from file (file dialog without filter)
 
-Milestone: `SAMPLE01` to `SAMPLE04` load and produce the same setup as in the old app.
+Milestone: `SAMPLE01` to `SAMPLE04` load and produce the same setup as in the old app. (Done: 87 tests; the page loads samples and files and shows every item sorting once.)
 
 ## Phase 3 - User interface
 

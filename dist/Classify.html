@@ -4,32 +4,59 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Classify</title>
-<meta name="claude:search" content="Classify compares sorting algorithms such as bubble sort, quick sort, merge sort and slow sort. This early version shows a table with the number of comparisons, swaps and writes each algorithm needs for the same start data. Plain grey page with one table, similar to a sorting visualizer.">
+<meta name="claude:search" content="Classify compares sorting algorithms such as bubble sort, quick sort, merge sort and slow sort. This early version has a configuration page: pick one of four samples or open an XML file, load it, and see a table with the comparisons, swaps and writes each algorithm needs. Plain grey page with a text area, buttons and a log, similar to a sorting visualizer's setup dialog.">
 <style>
-  body { font: 14px system-ui, sans-serif; margin: 24px; background: #e6e6e6; color: #222; }
+  :root { color-scheme: light; }
+  body { font: 14px system-ui, sans-serif; margin: 20px; background: #e6e6e6; color: #222; }
   h1 { margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
   p.note { margin: 0 0 16px; color: #555; }
-  .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
-  label { display: flex; gap: 6px; align-items: center; }
-  input[type=number] { width: 70px; }
+  .cols { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .panel { background: #c9c9c9; border: 1px solid #aaa; padding: 12px; box-sizing: border-box; }
+  #config { width: 620px; max-width: 100%; }
+  #result { flex: 1; min-width: 360px; background: #d8d8d8; }
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  button { padding: 5px 12px; }
+  textarea { width: 100%; box-sizing: border-box; font: 12px ui-monospace, Menlo, monospace; background: #f2f2f2; border: 1px solid #999; }
+  #xml { height: 330px; }
+  #log { height: 90px; background: #a8a8a8; margin-top: 8px; }
+  #help { display: none; white-space: pre-wrap; background: #f2f2f2; border: 1px solid #999; padding: 8px; margin-top: 8px;
+          font: 12px ui-monospace, Menlo, monospace; max-height: 330px; overflow: auto; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 0 0 12px; }
+  dt { color: #555; } dd { margin: 0; }
   table { border-collapse: collapse; background: #fff; }
-  th, td { padding: 6px 12px; border: 1px solid #bbb; text-align: right; }
-  th:first-child, td:first-child { text-align: left; }
+  th, td { padding: 5px 10px; border: 1px solid #bbb; text-align: right; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
   tr.ok td:last-child { color: #176b2c; }
   tr.bad td:last-child { color: #b00020; font-weight: 600; }
+  #table { overflow-x: auto; }
+  #empty { color: #555; }
 </style>
 </head>
 <body>
 <h1>Classify</h1>
-<p class="note">Phase 1: core only (steps, algorithms, generator). The windows follow in phase 3.
-Below every algorithm sorts the same common data (Scenario 3) once.</p>
-<div class="bar">
-  <label>Count <input id="count" type="number" min="1" max="1000" value="30"></label>
-  <label>MaxValue <input id="max" type="number" min="1" value="100"></label>
-  <label>Scenario <select id="scenario"></select></label>
-  <button id="run">Run all</button>
+<p class="note">Phase 2: configuration. Load a sample or a file; the table shows every item sorting its start data once.
+The windows with the animation follow in phase 3.</p>
+<div class="cols">
+  <div class="panel" id="config">
+    <h2>Configuration</h2>
+    <div class="buttons" id="sampleButtons"></div>
+    <div class="buttons">
+      <button id="openFile">Load file...</button>
+      <button id="load"><b>Load</b></button>
+      <button id="helpBtn">Help</button>
+      <input id="file" type="file" hidden>
+    </div>
+    <textarea id="xml" spellcheck="false" placeholder="Pick a sample, open a file or paste a configuration here."></textarea>
+    <div id="help"></div>
+    <textarea id="log" readonly></textarea>
+  </div>
+  <div class="panel" id="result">
+    <h2>Loaded configuration</h2>
+    <div id="summary"><span id="empty">Nothing loaded yet.</span></div>
+    <div id="table"></div>
+  </div>
 </div>
-<div id="out"></div>
 <script>
 "use strict";
 (() => {
@@ -189,6 +216,16 @@ Below every algorithm sorts the same common data (Scenario 3) once.</p>
     { name: "QuickSortAlgorithm", title: "QuickSort-Algorithm", description: "Quick sort (pivot in the middle)", run: quick },
     { name: "SlowSortAlgorithm", title: "SlowSort-Algorithm", description: "Slow sort, deliberately inefficient", run: slow }
   ];
+  function findAlgorithm(name) {
+    return ALGORITHMS.find((x) => x.name === name);
+  }
+  function getAlgorithm(name) {
+    const found = findAlgorithm(name);
+    if (!found) {
+      throw new Error(`Unknown sort algorithm "${name}". Available: ${ALGORITHMS.map((x) => x.name).join(", ")}`);
+    }
+    return found;
+  }
 
   // src/core/generator.ts
   var SCENARIOS = ["Scenario1", "Scenario2", "Scenario3", "Scenario4", "Scenario5"];
@@ -199,6 +236,9 @@ Below every algorithm sorts the same common data (Scenario 3) once.</p>
     Scenario4: "consistently randomized values",
     Scenario5: "common consistently randomized values"
   };
+  function isScenario(name) {
+    return SCENARIOS.includes(name);
+  }
   var MAX_COUNT = 1e3;
   var ElementGenerator = class _ElementGenerator {
     count_;
@@ -404,40 +444,368 @@ Below every algorithm sorts the same common data (Scenario 3) once.</p>
     }
   };
 
+  // src/core/xml.ts
+  var XmlError = class extends Error {
+    line;
+    constructor(message, line) {
+      super(`${message} (line ${line})`);
+      this.name = "XmlError";
+      this.line = line;
+    }
+  };
+  var MAX_DEPTH = 100;
+  var NAME = /[A-Za-z_][A-Za-z0-9_.:-]*/y;
+  var NAMED = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" };
+  function parseXml(input) {
+    const src = input.charCodeAt(0) === 65279 ? input.slice(1) : input;
+    let pos = 0;
+    const lineAt = (p) => {
+      let n = 1;
+      for (let i = 0; i < p && i < src.length; i++) if (src.charCodeAt(i) === 10) n++;
+      return n;
+    };
+    const fail = (message, p = pos) => {
+      throw new XmlError(message, lineAt(p));
+    };
+    const skipSpace = () => {
+      while (pos < src.length && /\s/.test(src[pos])) pos++;
+    };
+    const skipPast = (end, what) => {
+      const at = src.indexOf(end, pos);
+      if (at < 0) fail(`Unterminated ${what}`);
+      pos = at + end.length;
+    };
+    const skipMisc = () => {
+      for (; ; ) {
+        skipSpace();
+        if (src.startsWith("<!--", pos)) {
+          pos += 4;
+          skipPast("-->", "comment");
+        } else if (src.startsWith("<?", pos)) {
+          pos += 2;
+          skipPast("?>", "processing instruction");
+        } else if (src.startsWith("<!DOCTYPE", pos)) {
+          const close = src.indexOf(">", pos);
+          const open = src.indexOf("[", pos);
+          if (close < 0) fail("Unterminated DOCTYPE");
+          if (open >= 0 && open < close) fail("A DOCTYPE with an internal subset is not supported");
+          pos = close + 1;
+        } else return;
+      }
+    };
+    const decode = (raw, at) => {
+      if (!raw.includes("&")) return raw;
+      return raw.replace(/&([^;&\s]*);?/g, (all, body) => {
+        if (!all.endsWith(";")) return fail(`Stray "&" (write &amp;)`, at);
+        if (body in NAMED) return NAMED[body];
+        const num = /^#(?:x([0-9a-fA-F]+)|([0-9]+))$/.exec(body);
+        if (num) {
+          const code = num[1] ? parseInt(num[1], 16) : parseInt(num[2], 10);
+          if (code > 1114111 || code >= 55296 && code <= 57343) return fail(`Invalid character reference ${all}`, at);
+          return String.fromCodePoint(code);
+        }
+        return fail(`Unknown entity ${all}`, at);
+      });
+    };
+    const readName = () => {
+      NAME.lastIndex = pos;
+      const m = NAME.exec(src);
+      if (!m) return fail("Element name expected");
+      pos += m[0].length;
+      return m[0];
+    };
+    function element(depth) {
+      if (depth > MAX_DEPTH) fail("Elements are nested too deeply");
+      const start = pos;
+      pos++;
+      const name = readName();
+      const el = { name, attributes: {}, children: [], text: "", line: lineAt(start) };
+      for (; ; ) {
+        skipSpace();
+        if (src.startsWith("/>", pos)) {
+          pos += 2;
+          return el;
+        }
+        if (src[pos] === ">") {
+          pos++;
+          break;
+        }
+        if (pos >= src.length) fail(`Missing ">" in <${name}>`, start);
+        const attr = readName();
+        skipSpace();
+        if (src[pos] !== "=") fail(`"=" expected after attribute ${attr}`);
+        pos++;
+        skipSpace();
+        const quote = src[pos];
+        if (quote !== '"' && quote !== "'") fail(`Quoted value expected for attribute ${attr}`);
+        const end = src.indexOf(quote, pos + 1);
+        if (end < 0) fail(`Unterminated value of attribute ${attr}`);
+        el.attributes[attr] = decode(src.slice(pos + 1, end), pos);
+        pos = end + 1;
+      }
+      for (; ; ) {
+        const lt = src.indexOf("<", pos);
+        if (lt < 0) fail(`Missing closing tag </${name}>`, start);
+        if (lt > pos) el.text += decode(src.slice(pos, lt), pos);
+        pos = lt;
+        if (src.startsWith("</", pos)) {
+          pos += 2;
+          const closing = readName();
+          skipSpace();
+          if (src[pos] !== ">") fail(`">" expected in </${closing}>`);
+          pos++;
+          if (closing !== name) fail(`Expected </${name}> but found </${closing}>`, lt);
+          return el;
+        }
+        if (src.startsWith("<!--", pos)) {
+          pos += 4;
+          skipPast("-->", "comment");
+        } else if (src.startsWith("<![CDATA[", pos)) {
+          const from = pos + 9;
+          const end = src.indexOf("]]>", from);
+          if (end < 0) fail("Unterminated CDATA section");
+          el.text += src.slice(from, end);
+          pos = end + 3;
+        } else if (src.startsWith("<?", pos)) {
+          pos += 2;
+          skipPast("?>", "processing instruction");
+        } else if (src.startsWith("<!", pos)) {
+          fail("Unexpected <! inside an element");
+        } else {
+          el.children.push(element(depth + 1));
+        }
+      }
+    }
+    skipMisc();
+    if (pos >= src.length) fail("The document is empty");
+    if (src[pos] !== "<") fail("Text before the root element");
+    const root = element(1);
+    skipMisc();
+    if (pos < src.length) fail("Content after the root element");
+    return root;
+  }
+
+  // src/core/config.ts
+  var DEFAULT_COUNT = 42;
+  var DEFAULT_MAX_VALUE = 400;
+  var DEFAULT_TICK_ENABLED = true;
+  var DEFAULT_TICK_INTERVAL = 5;
+  var MAX_TICK_INTERVAL = 1e3;
+  var TICK_UNIT_MS = 10;
+  function tickMilliseconds(config) {
+    return config.tickGenerator.interval * TICK_UNIT_MS;
+  }
+  function parseConfig(xml) {
+    const errors = [];
+    const warnings = [];
+    let root;
+    try {
+      root = parseXml(xml);
+    } catch (e) {
+      if (e instanceof XmlError) return { ok: false, errors: [`The XML is not valid: ${e.message}`], warnings };
+      throw e;
+    }
+    if (root.name !== "ClassifyManager") {
+      return { ok: false, errors: [`Wrong root element <${root.name}>, expected <ClassifyManager>`], warnings };
+    }
+    function checkChildren(el, known, repeatable) {
+      const seen = /* @__PURE__ */ new Set();
+      for (const c of el.children) {
+        if (!known.includes(c.name)) {
+          warnings.push(`Unknown element <${c.name}> in <${el.name}> is ignored (line ${c.line})`);
+        } else if (c.name !== repeatable) {
+          if (seen.has(c.name)) warnings.push(`<${c.name}> appears more than once in <${el.name}>, only the first is used (line ${c.line})`);
+          seen.add(c.name);
+        }
+      }
+    }
+    const child = (el, name2) => el?.children.find((c) => c.name === name2);
+    function wholeNumber(el, path, fallback, min, max) {
+      if (!el) return fallback;
+      const text = el.text.trim();
+      if (!/^\d+$/.test(text) || Number(text) < min || Number(text) > max) {
+        errors.push(`<${path}> must be a whole number from ${min} to ${max}, got "${text}" (line ${el.line})`);
+        return fallback;
+      }
+      return Number(text);
+    }
+    checkChildren(root, ["Name", "Description", "ElementGenerator", "TickGenerator", "Items"]);
+    const name = child(root, "Name")?.text.trim() ?? "";
+    const description = child(root, "Description")?.text.trim() ?? "";
+    const gen = child(root, "ElementGenerator");
+    if (gen) checkChildren(gen, ["Count", "MaxValue"]);
+    const count = wholeNumber(child(gen, "Count"), "ElementGenerator/Count", DEFAULT_COUNT, 1, MAX_COUNT);
+    const maxValue = wholeNumber(child(gen, "MaxValue"), "ElementGenerator/MaxValue", DEFAULT_MAX_VALUE, 1, 1e6);
+    if (maxValue < count) {
+      warnings.push(`MaxValue (${maxValue}) is smaller than Count (${count}), so values will repeat`);
+    }
+    const tick = child(root, "TickGenerator");
+    if (tick) checkChildren(tick, ["Enabled", "Interval"]);
+    let enabled = DEFAULT_TICK_ENABLED;
+    const enabledEl = child(tick, "Enabled");
+    if (enabledEl) {
+      const text = enabledEl.text.trim().toLowerCase();
+      if (text === "true") enabled = true;
+      else if (text === "false") enabled = false;
+      else errors.push(`<TickGenerator/Enabled> must be true or false, got "${enabledEl.text.trim()}" (line ${enabledEl.line})`);
+    }
+    const interval = wholeNumber(child(tick, "Interval"), "TickGenerator/Interval", DEFAULT_TICK_INTERVAL, 1, MAX_TICK_INTERVAL);
+    const items = [];
+    const itemsEl = child(root, "Items");
+    if (itemsEl) checkChildren(itemsEl, ["Item"], "Item");
+    const itemEls = itemsEl?.children.filter((c) => c.name === "Item") ?? [];
+    if (itemEls.length === 0) errors.push("<Items> needs at least one <Item>");
+    itemEls.forEach((el, index) => {
+      const label = `Item ${index + 1}`;
+      checkChildren(el, ["SortAlgorithm", "Scenario"]);
+      const algEl = child(el, "SortAlgorithm");
+      const scenEl = child(el, "Scenario");
+      const algName = algEl?.text.trim() ?? "";
+      const scenName = scenEl?.text.trim() ?? "";
+      let good = true;
+      if (!algEl || algName === "") {
+        errors.push(`${label}: <SortAlgorithm> is missing (line ${el.line})`);
+        good = false;
+      } else if (!findAlgorithm(algName)) {
+        errors.push(`${label}: unknown sort algorithm "${algName}" (line ${algEl.line}). Available: ${ALGORITHMS.map((a) => a.name).join(", ")}`);
+        good = false;
+      }
+      if (!scenEl || scenName === "") {
+        errors.push(`${label}: <Scenario> is missing (line ${el.line})`);
+        good = false;
+      } else if (!isScenario(scenName)) {
+        errors.push(`${label}: unknown scenario "${scenName}" (line ${scenEl.line}). Available: ${SCENARIOS.join(", ")}`);
+        good = false;
+      }
+      if (good) items.push({ algorithm: algName, scenario: scenName });
+    });
+    if (errors.length > 0) return { ok: false, errors, warnings };
+    return { ok: true, config: { name, description, count, maxValue, tickGenerator: { enabled, interval }, items }, warnings };
+  }
+  function configHelp() {
+    const algs = ALGORITHMS.map((a) => `                ${a.name}
+                    ${a.description}`).join("\n");
+    const scen = SCENARIOS.map((s) => `                ${s} = ${SCENARIO_DESCRIPTIONS[s]}`).join("\n");
+    return `This document describes the configuration of Classify.
+
+These elements are available inside <ClassifyManager>:
+1. <Name> and <Description>
+    Name and description of the sample (both optional)
+2. <ElementGenerator> (optional)
+    2.1. <Count>
+        Count of generated elements, 1 to ${MAX_COUNT} (default ${DEFAULT_COUNT})
+    2.2. <MaxValue>
+        Maximum value of generated elements (default ${DEFAULT_MAX_VALUE})
+3. <TickGenerator> (optional)
+    3.1. <Enabled>
+        true = driven by the tick generator, false = step by step (default ${DEFAULT_TICK_ENABLED})
+    3.2. <Interval>
+        Interval = value * ${TICK_UNIT_MS} ms, 1 to ${MAX_TICK_INTERVAL} (default ${DEFAULT_TICK_INTERVAL})
+4. <Items>
+    One or more <Item>, one window each:
+    4.1. <SortAlgorithm>
+        Name of the sort algorithm. Available:
+${algs}
+    4.2. <Scenario>
+        Describes the start data of the window. Available:
+${scen}
+
+Load a sample and customize your Classify adventure.`;
+  }
+
+  // samples/sample01.xml
+  var sample01_default = '<?xml version="1.0"?>\n<ClassifyManager>\n    <Name>SAMPLE01</Name>\n    <Description>Sample 01</Description>\n    <ElementGenerator>\n         <Count>30</Count>\n         <MaxValue>100</MaxValue>\n    </ElementGenerator>\n    <TickGenerator>\n        <Enabled>true</Enabled>\n        <Interval>5</Interval>\n    </TickGenerator>\n    <Items>\n        <Item>\n            <SortAlgorithm>BubbleSortAlgorithm</SortAlgorithm>\n            <Scenario>Scenario4</Scenario>\n        </Item>\n    </Items>\n</ClassifyManager>\n';
+
+  // samples/sample02.xml
+  var sample02_default = '<?xml version="1.0"?>\n<ClassifyManager>\n    <Name>SAMPLE02</Name>\n    <Description>Sample 02</Description>\n    <ElementGenerator>\n         <Count>30</Count>\n         <MaxValue>400</MaxValue>\n    </ElementGenerator>\n    <TickGenerator>\n        <Enabled>true</Enabled>\n        <Interval>5</Interval>\n    </TickGenerator>\n    <Items>\n        <Item>\n            <SortAlgorithm>BubbleSortAlgorithm</SortAlgorithm>\n            <Scenario>Scenario5</Scenario>\n        </Item>\n        <Item>\n            <SortAlgorithm>QuickSortAlgorithm</SortAlgorithm>\n            <Scenario>Scenario5</Scenario>\n        </Item>\n    </Items>\n</ClassifyManager>\n';
+
+  // samples/sample03.xml
+  var sample03_default = '<?xml version="1.0"?>\n<ClassifyManager>\n    <Name>SAMPLE03</Name>\n    <Description>Sample 03</Description>\n    <ElementGenerator>\n         <Count>40</Count>\n         <MaxValue>300</MaxValue>\n    </ElementGenerator>\n    <TickGenerator>\n        <Enabled>true</Enabled>\n        <Interval>5</Interval>\n    </TickGenerator>\n    <Items>\n        <Item>\n            <SortAlgorithm>BubbleSortAlgorithm</SortAlgorithm>\n            <Scenario>Scenario1</Scenario>\n        </Item>\n        <Item>\n            <SortAlgorithm>MergeSortAlgorithm</SortAlgorithm>\n            <Scenario>Scenario1</Scenario>\n        </Item>\n        <Item>\n            <SortAlgorithm>SelectSortAlgorithm</SortAlgorithm>\n            <Scenario>Scenario1</Scenario>\n        </Item>\n        <Item>\n            <SortAlgorithm>QuickSortAlgorithm</SortAlgorithm>\n            <Scenario>Scenario1</Scenario>\n        </Item>\n    </Items>\n</ClassifyManager>\n';
+
+  // samples/sample04.xml
+  var sample04_default = '<?xml version="1.0"?>\n<ClassifyManager>\n    <Name>SAMPLE04</Name>\n    <Description>Sample 04</Description>\n    <ElementGenerator>\n        <Count>20</Count>\n        <MaxValue>200</MaxValue>\n    </ElementGenerator>\n    <TickGenerator>\n        <Enabled>true</Enabled>\n        <Interval>5</Interval>\n    </TickGenerator>\n    <Items>\n        <Item>\n            <SortAlgorithm>SlowSortAlgorithm</SortAlgorithm>\n            <Scenario>Scenario3</Scenario>\n        </Item>\n        <Item>\n            <SortAlgorithm>BubbleSortAlgorithm</SortAlgorithm>\n            <Scenario>Scenario3</Scenario>\n        </Item>\n        <Item>\n            <SortAlgorithm>QuickSortAlgorithm</SortAlgorithm>\n            <Scenario>Scenario3</Scenario>\n        </Item>\n    </Items>\n</ClassifyManager>';
+
+  // src/samples.ts
+  var SAMPLES = [
+    { id: "01", xml: sample01_default },
+    { id: "02", xml: sample02_default },
+    { id: "03", xml: sample03_default },
+    { id: "04", xml: sample04_default }
+  ];
+
   // src/ui.ts
   var $ = (id) => {
     const el = document.getElementById(id);
     if (!el) throw new Error(`Element #${id} is missing in page.html`);
     return el;
   };
-  var scenarioSelect = $("scenario");
-  for (const s of SCENARIOS) {
-    const o = document.createElement("option");
-    o.value = s;
-    o.textContent = `${s} - ${SCENARIO_DESCRIPTIONS[s]}`;
-    scenarioSelect.append(o);
+  var esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  var xmlArea = $("xml");
+  var logArea = $("log");
+  function log(text) {
+    const t = (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8);
+    logArea.value = `${t}  ${text}` + (logArea.value ? `
+${logArea.value}` : "");
   }
-  scenarioSelect.value = "Scenario3";
-  function runAll() {
-    const out = $("out");
+  for (const s of SAMPLES) {
+    const b = document.createElement("button");
+    b.textContent = `Sample ${s.id}`;
+    b.addEventListener("click", () => {
+      xmlArea.value = s.xml;
+      log(`Configuration Sample ${s.id} submitted...`);
+    });
+    $("sampleButtons").append(b);
+  }
+  var help = $("help");
+  help.textContent = configHelp();
+  $("helpBtn").addEventListener("click", () => {
+    help.style.display = help.style.display === "block" ? "none" : "block";
+  });
+  var fileInput = $("file");
+  $("openFile").addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = "";
+    if (!file) return;
     try {
-      const generator = new ElementGenerator(Number($("count").value), Number($("max").value));
-      const scenario = scenarioSelect.value;
-      generator.newCommonData();
-      const rows = ALGORITHMS.map((alg) => {
-        const input = generator.fill(scenario);
-        const run = new SortRun(alg, input);
-        while (run.next()) ;
-        const sortedOk = run.elements.every((x, i, a) => i === 0 || a[i - 1] <= x);
-        return `<tr class="${sortedOk ? "ok" : "bad"}"><td>${alg.name}</td><td>${run.counts.comparisons}</td><td>${run.counts.swaps}</td><td>${run.counts.writes}</td><td>${run.counts.steps}</td><td>${sortedOk ? "sorted" : "NOT SORTED"}</td></tr>`;
-      });
-      out.innerHTML = `<table><tr><th>Algorithm</th><th>Comparisons</th><th>Swaps</th><th>Writes</th><th>Steps</th><th>Result</th></tr>${rows.join("")}</table>`;
+      xmlArea.value = await file.text();
+      log(`File ${file.name} opened...`);
     } catch (e) {
-      out.textContent = e instanceof Error ? e.message : String(e);
+      log(`Could not read ${file.name}: ${e instanceof Error ? e.message : String(e)}`);
     }
+  });
+  function showConfig(config) {
+    const tick = config.tickGenerator.enabled ? `tick generator, every ${tickMilliseconds(config)} ms (interval ${config.tickGenerator.interval})` : "step by step";
+    $("summary").innerHTML = `<dl>
+    <dt>Name</dt><dd>${esc(config.name) || "-"}</dd>
+    <dt>Description</dt><dd>${esc(config.description) || "-"}</dd>
+    <dt>Elements</dt><dd>${config.count}, values 1 to ${config.maxValue}</dd>
+    <dt>Run mode</dt><dd>${esc(tick)}</dd>
+    <dt>Windows</dt><dd>${config.items.length}</dd></dl>`;
+    const generator = new ElementGenerator(config.count, config.maxValue);
+    generator.newCommonData();
+    const rows = config.items.map((item) => {
+      const run = new SortRun(getAlgorithm(item.algorithm), generator.fill(item.scenario));
+      while (run.next()) ;
+      const sorted = run.elements.every((x, i, a) => i === 0 || a[i - 1] <= x);
+      const c = run.counts;
+      return `<tr class="${sorted ? "ok" : "bad"}"><td>${esc(item.algorithm)}</td><td title="${esc(SCENARIO_DESCRIPTIONS[item.scenario])}">${item.scenario}</td><td>${c.comparisons}</td><td>${c.swaps}</td><td>${c.writes}</td><td>${c.steps}</td><td>${sorted ? "sorted" : "NOT SORTED"}</td></tr>`;
+    });
+    $("table").innerHTML = `<table><tr><th>Algorithm</th><th>Scenario</th><th>Comparisons</th><th>Swaps</th><th>Writes</th><th>Steps</th><th>Result</th></tr>${rows.join("")}</table>`;
   }
-  $("run").addEventListener("click", runAll);
-  runAll();
+  function load() {
+    const result = parseConfig(xmlArea.value);
+    for (const w of result.warnings) log(`Warning: ${w}`);
+    if (!result.ok) {
+      for (const e of [...result.errors].reverse()) log(`Error: ${e}`);
+      log("No valid config available!");
+      return;
+    }
+    showConfig(result.config);
+    const c = result.config;
+    log(`Configuration ${c.description || c.name || "(unnamed)"} loaded with ${c.items.length} sort environments...`);
+  }
+  $("load").addEventListener("click", load);
 })();
 </script>
 </body>

@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<ClassifyManager>
+    <Name>SAMPLE03</Name>
+    <Description>Sample 03</Description>
+    <ElementGenerator>
+         <Count>40</Count>
+         <MaxValue>300</MaxValue>
+    </ElementGenerator>
+    <TickGenerator>
+        <Enabled>true</Enabled>
+        <Interval>5</Interval>
+    </TickGenerator>
+    <Items>
+        <Item>
+            <SortAlgorithm>BubbleSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario1</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>MergeSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario1</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>SelectSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario1</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>QuickSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario1</Scenario>
+        </Item>
+    </Items>
+</ClassifyManager>
