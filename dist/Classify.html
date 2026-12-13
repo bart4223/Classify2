@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classify</title>
+<meta name="claude:search" content="Classify compares sorting algorithms such as bubble sort, quick sort, merge sort and slow sort. This early version shows a table with the number of comparisons, swaps and writes each algorithm needs for the same start data. Plain grey page with one table, similar to a sorting visualizer.">
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 24px; background: #e6e6e6; color: #222; }
+  h1 { margin: 0 0 4px; }
+  p.note { margin: 0 0 16px; color: #555; }
+  .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+  label { display: flex; gap: 6px; align-items: center; }
+  input[type=number] { width: 70px; }
+  table { border-collapse: collapse; background: #fff; }
+  th, td { padding: 6px 12px; border: 1px solid #bbb; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  tr.ok td:last-child { color: #176b2c; }
+  tr.bad td:last-child { color: #b00020; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Classify</h1>
+<p class="note">Phase 1: core only (steps, algorithms, generator). The windows follow in phase 3.
+Below every algorithm sorts the same common data (Scenario 3) once.</p>
+<div class="bar">
+  <label>Count <input id="count" type="number" min="1" max="1000" value="30"></label>
+  <label>MaxValue <input id="max" type="number" min="1" value="100"></label>
+  <label>Scenario <select id="scenario"></select></label>
+  <button id="run">Run all</button>
+</div>
+<div id="out"></div>
+<script>
+"use strict";
+(() => {
+  // src/core/algorithms.ts
+  var cmp = (i, j) => ({ kind: "compare", i, j });
+  function swap(a, i, j) {
+    const x = a[i];
+    a[i] = a[j];
+    a[j] = x;
+    return { kind: "swap", i, j };
+  }
+  function put(a, i, value) {
+    const prev = a[i];
+    a[i] = value;
+    return { kind: "write", i, value, prev };
+  }
+  function* bubble(a) {
+    for (let n = a.length; n > 1; n--) {
+      for (let i = 0; i < n - 1; i++) {
+        yield cmp(i, i + 1);
+        if (a[i] > a[i + 1]) yield swap(a, i, i + 1);
+      }
+    }
+  }
+  function* bubbleII(a) {
+    let n = a.length;
+    let swapped;
+    do {
+      swapped = false;
+      for (let i = 0; i < n - 1; i++) {
+        yield cmp(i, i + 1);
+        if (a[i] > a[i + 1]) {
+          yield swap(a, i, i + 1);
+          swapped = true;
+        }
+      }
+      n--;
+    } while (swapped);
+  }
+  function* bubbleIII(a) {
+    let n = a.length;
+    do {
+      let newN = 1;
+      for (let i = 0; i < n - 1; i++) {
+        yield cmp(i, i + 1);
+        if (a[i] > a[i + 1]) {
+          yield swap(a, i, i + 1);
+          newN = i + 1;
+        }
+      }
+      n = newN;
+    } while (n > 1);
+  }
+  function* insertion(a) {
+    for (let i = 1; i < a.length; i++) {
+      const x = a[i];
+      let j = i - 1;
+      while (j >= 0) {
+        yield cmp(j, -1);
+        if (!(x < a[j])) break;
+        yield put(a, j + 1, a[j]);
+        j--;
+      }
+      if (j + 1 !== i) yield put(a, j + 1, x);
+    }
+  }
+  function* selection(a) {
+    for (let i = 0; i < a.length - 1; i++) {
+      let k = i;
+      for (let j = i + 1; j < a.length; j++) {
+        yield cmp(j, k);
+        if (a[j] < a[k]) k = j;
+      }
+      if (k !== i) yield swap(a, i, k);
+    }
+  }
+  function* merge(a) {
+    const aux = new Array(a.length);
+    function* sort(lo, hi) {
+      if (lo >= hi) return;
+      const mid = lo + hi >> 1;
+      yield* sort(lo, mid);
+      yield* sort(mid + 1, hi);
+      for (let k = lo; k <= hi; k++) aux[k] = a[k];
+      let i = lo;
+      let j = mid + 1;
+      for (let k = lo; k <= hi; k++) {
+        if (i > mid) {
+          yield put(a, k, aux[j++]);
+        } else if (j > hi) {
+          yield put(a, k, aux[i++]);
+        } else {
+          yield cmp(i, j);
+          if (aux[j] < aux[i]) yield put(a, k, aux[j++]);
+          else yield put(a, k, aux[i++]);
+        }
+      }
+    }
+    yield* sort(0, a.length - 1);
+  }
+  function* quick(a) {
+    function* part(lo, up) {
+      let i = lo;
+      let j = up;
+      const x = a[lo + up >> 1];
+      do {
+        while (true) {
+          yield cmp(i, -1);
+          if (!(a[i] < x)) break;
+          i++;
+        }
+        while (true) {
+          yield cmp(j, -1);
+          if (!(x < a[j])) break;
+          j--;
+        }
+        if (i <= j) {
+          if (i !== j) yield swap(a, i, j);
+          i++;
+          j--;
+        }
+      } while (i <= j);
+      if (lo < j) yield* part(lo, j);
+      if (i < up) yield* part(i, up);
+    }
+    if (a.length > 1) yield* part(0, a.length - 1);
+  }
+  function* slow(a) {
+    function* sort(i, j) {
+      if (i >= j) return;
+      const m = i + j >> 1;
+      yield* sort(i, m);
+      yield* sort(m + 1, j);
+      yield cmp(j, m);
+      if (a[j] < a[m]) yield swap(a, j, m);
+      yield* sort(i, j - 1);
+    }
+    yield* sort(0, a.length - 1);
+  }
+  var ALGORITHMS = [
+    { name: "BubbleSortAlgorithm", title: "BubbleSort-Algorithm", description: "Classic bubble sort", run: bubble },
+    {
+      name: "BubbleSortStepIIAlgorithm",
+      title: "BubbleSort-Step-II-Algorithm",
+      description: "Bubble sort that stops as soon as a pass makes no swap",
+      run: bubbleII
+    },
+    {
+      name: "BubbleSortStepIIIAlgorithm",
+      title: "BubbleSort-Step-III-Algorithm",
+      description: "Bubble sort that only walks up to the last swap position",
+      run: bubbleIII
+    },
+    { name: "InsertSortAlgorithm", title: "InsertSort-Algorithm", description: "Insertion sort", run: insertion },
+    { name: "SelectSortAlgorithm", title: "SelectSort-Algorithm", description: "Selection sort", run: selection },
+    { name: "MergeSortAlgorithm", title: "MergeSort-Algorithm", description: "Merge sort", run: merge },
+    { name: "QuickSortAlgorithm", title: "QuickSort-Algorithm", description: "Quick sort (pivot in the middle)", run: quick },
+    { name: "SlowSortAlgorithm", title: "SlowSort-Algorithm", description: "Slow sort, deliberately inefficient", run: slow }
+  ];
+
+  // src/core/generator.ts
+  var SCENARIOS = ["Scenario1", "Scenario2", "Scenario3", "Scenario4", "Scenario5"];
+  var SCENARIO_DESCRIPTIONS = {
+    Scenario1: "reversed sorted values",
+    Scenario2: "randomized values",
+    Scenario3: "common randomized values",
+    Scenario4: "consistently randomized values",
+    Scenario5: "common consistently randomized values"
+  };
+  var MAX_COUNT = 1e3;
+  var ElementGenerator = class _ElementGenerator {
+    count_;
+    maxValue_;
+    random;
+    commonRandom = null;
+    commonConsistent = null;
+    constructor(count, maxValue, random = Math.random) {
+      this.count_ = _ElementGenerator.checkCount(count);
+      this.maxValue_ = _ElementGenerator.checkMax(maxValue);
+      this.random = random;
+    }
+    get count() {
+      return this.count_;
+    }
+    get maxValue() {
+      return this.maxValue_;
+    }
+    setCount(count) {
+      this.count_ = _ElementGenerator.checkCount(count);
+      this.newCommonData();
+    }
+    setMaxValue(maxValue) {
+      this.maxValue_ = _ElementGenerator.checkMax(maxValue);
+      this.newCommonData();
+    }
+    /** Throws the common data away, the next fill creates new data (the old "InitRandom"). */
+    newCommonData() {
+      this.commonRandom = null;
+      this.commonConsistent = null;
+    }
+    fill(scenario) {
+      switch (scenario) {
+        case "Scenario1":
+          return this.ascending().reverse();
+        case "Scenario2":
+          return this.randomValues();
+        case "Scenario3":
+          this.commonRandom ??= this.randomValues();
+          return [...this.commonRandom];
+        case "Scenario4":
+          return this.shuffled();
+        case "Scenario5":
+          this.commonConsistent ??= this.shuffled();
+          return [...this.commonConsistent];
+      }
+    }
+    ascending() {
+      const result = [];
+      for (let i = 0; i < this.count_; i++) {
+        result.push(Math.max(1, Math.round((i + 1) * this.maxValue_ / this.count_)));
+      }
+      return result;
+    }
+    randomValues() {
+      const result = [];
+      for (let i = 0; i < this.count_; i++) {
+        result.push(1 + Math.floor(this.random() * this.maxValue_));
+      }
+      return result;
+    }
+    shuffled() {
+      const a = this.ascending();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(this.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+    static checkCount(count) {
+      if (!Number.isInteger(count) || count < 1 || count > MAX_COUNT) {
+        throw new RangeError(`Count must be a whole number from 1 to ${MAX_COUNT}, got ${count}`);
+      }
+      return count;
+    }
+    static checkMax(maxValue) {
+      if (!Number.isInteger(maxValue) || maxValue < 1) {
+        throw new RangeError(`MaxValue must be a whole number of at least 1, got ${maxValue}`);
+      }
+      return maxValue;
+    }
+  };
+
+  // src/core/run.ts
+  var DEFAULT_HISTORY_LIMIT = 2e6;
+  var SortRun = class {
+    algorithm;
+    initial;
+    historyLimit;
+    elements_ = [];
+    source = null;
+    done = false;
+    history = [];
+    pos = 0;
+    counts_ = { comparisons: 0, swaps: 0, writes: 0, steps: 0 };
+    constructor(algorithm, input, options = {}) {
+      this.algorithm = algorithm;
+      this.initial = [...input];
+      this.historyLimit = options.historyLimit ?? DEFAULT_HISTORY_LIMIT;
+      this.reset();
+    }
+    /** Current state of the data as the display shows it. */
+    get elements() {
+      return this.elements_;
+    }
+    get counts() {
+      return this.counts_;
+    }
+    /** Number of steps applied so far (counted from the oldest kept step). */
+    get position() {
+      return this.pos;
+    }
+    get canGoBack() {
+      return this.pos > 0;
+    }
+    /** True when the algorithm has no further step and the display is at the end. */
+    get finished() {
+      return this.done && this.pos === this.history.length;
+    }
+    reset() {
+      this.elements_ = [...this.initial];
+      this.source = this.algorithm.run([...this.initial]);
+      this.done = false;
+      this.history = [];
+      this.pos = 0;
+      this.counts_ = { comparisons: 0, swaps: 0, writes: 0, steps: 0 };
+    }
+    /** Applies the next step. Returns it, or undefined when the sort is finished. */
+    next() {
+      let step;
+      if (this.pos < this.history.length) {
+        step = this.history[this.pos];
+      } else {
+        if (this.done || !this.source) return void 0;
+        const r = this.source.next();
+        if (r.done) {
+          this.done = true;
+          this.source = null;
+          return void 0;
+        }
+        step = r.value;
+        this.history.push(step);
+      }
+      this.apply(step);
+      this.pos++;
+      this.trimHistory();
+      return step;
+    }
+    /** Undoes the last applied step. Returns it, or undefined when there is none. */
+    back() {
+      if (this.pos === 0) return void 0;
+      const step = this.history[this.pos - 1];
+      this.unapply(step);
+      this.pos--;
+      return step;
+    }
+    apply(step) {
+      const e = this.elements_;
+      switch (step.kind) {
+        case "compare":
+          this.counts_.comparisons++;
+          break;
+        case "swap": {
+          const x = e[step.i];
+          e[step.i] = e[step.j];
+          e[step.j] = x;
+          this.counts_.swaps++;
+          break;
+        }
+        case "write":
+          e[step.i] = step.value;
+          this.counts_.writes++;
+          break;
+      }
+      this.counts_.steps++;
+    }
+    unapply(step) {
+      const e = this.elements_;
+      switch (step.kind) {
+        case "compare":
+          this.counts_.comparisons--;
+          break;
+        case "swap": {
+          const x = e[step.i];
+          e[step.i] = e[step.j];
+          e[step.j] = x;
+          this.counts_.swaps--;
+          break;
+        }
+        case "write":
+          e[step.i] = step.prev;
+          this.counts_.writes--;
+          break;
+      }
+      this.counts_.steps--;
+    }
+    trimHistory() {
+      if (this.history.length > this.historyLimit) {
+        const drop = Math.floor(this.historyLimit / 2);
+        this.history.splice(0, drop);
+        this.pos -= drop;
+      }
+    }
+  };
+
+  // src/ui.ts
+  var $ = (id) => {
+    const el = document.getElementById(id);
+    if (!el) throw new Error(`Element #${id} is missing in page.html`);
+    return el;
+  };
+  var scenarioSelect = $("scenario");
+  for (const s of SCENARIOS) {
+    const o = document.createElement("option");
+    o.value = s;
+    o.textContent = `${s} - ${SCENARIO_DESCRIPTIONS[s]}`;
+    scenarioSelect.append(o);
+  }
+  scenarioSelect.value = "Scenario3";
+  function runAll() {
+    const out = $("out");
+    try {
+      const generator = new ElementGenerator(Number($("count").value), Number($("max").value));
+      const scenario = scenarioSelect.value;
+      generator.newCommonData();
+      const rows = ALGORITHMS.map((alg) => {
+        const input = generator.fill(scenario);
+        const run = new SortRun(alg, input);
+        while (run.next()) ;
+        const sortedOk = run.elements.every((x, i, a) => i === 0 || a[i - 1] <= x);
+        return `<tr class="${sortedOk ? "ok" : "bad"}"><td>${alg.name}</td><td>${run.counts.comparisons}</td><td>${run.counts.swaps}</td><td>${run.counts.writes}</td><td>${run.counts.steps}</td><td>${sortedOk ? "sorted" : "NOT SORTED"}</td></tr>`;
+      });
+      out.innerHTML = `<table><tr><th>Algorithm</th><th>Comparisons</th><th>Swaps</th><th>Writes</th><th>Steps</th><th>Result</th></tr>${rows.join("")}</table>`;
+    } catch (e) {
+      out.textContent = e instanceof Error ? e.message : String(e);
+    }
+  }
+  $("run").addEventListener("click", runAll);
+  runAll();
+})();
+</script>
+</body>
+</html>

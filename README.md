@@ -75,7 +75,8 @@ A configuration is an XML file:
 ## Development
 
 - TypeScript, bundled with esbuild into one HTML file (`dist/Classify.html`)
-- Core without DOM (`core`, `algorithms`, `config`), tested with `node:test`
+- Core without DOM (`src/core`: steps, generator, algorithms, run; config follows), tested with `node:test`
+- `npm install`, `npm test`, `npm run check` (types), `npm run build`
 - UI separated (`ui.ts`, `page.html`), checked in the browser with Playwright
 - Algorithms produce a list of steps (compare, swap, write) that the UI replays. This makes
   pause, single step, speed and stepping back possible without threads.

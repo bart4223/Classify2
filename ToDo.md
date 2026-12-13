@@ -11,27 +11,33 @@ by Bart4223 before the next one starts.
 - Steps are counted in a comparable way: comparisons and swaps/writes separately
   (the old version counted something different per algorithm)
 - Name stays Classify
+- Generator: values stay within 1..MaxValue (the old Scenarios 1, 4 and 5 ignored MaxValue). Scenario 4 and 5 are the evenly
+  spaced values in random order (old: only 100 random swaps, the last element never moved). Common data is created lazily
+  (old: crash when a common scenario ran before Init)
+- Insertion sort has no sentinel element (the old one added a 0 at the front of the list while sorting)
+- Compare steps against a held value (pivot, insertion key) use index -1, merge sort compares use the source positions
+- Stepping back is already part of the core (SortRun.back); phase 5 only adds the buttons
 - Phase 5 (extras) is definitely part of the project
 
 ## Phase 0 - Preparation
 
 - [x] Read the old source (JavaFX, 1,750 lines; external library Uniwork is not needed any more)
 - [x] README.md and ToDo.md
-- [ ] Bart4223 confirms the plan, then Phase 1 starts
+- [x] Bart4223 confirmed the plan
 
 ## Phase 1 - Core: steps and algorithms
 
 Goal: all algorithms sort correctly and deliver their steps. No UI yet.
 
-- [ ] Project setup (TypeScript, esbuild, node:test, `dist/Classify.html`)
-- [ ] Step model: compare(i, j), swap(i, j), write(i, value), finished
-- [ ] Element generator with scenarios 1 to 5 (common data shared between windows)
-- [ ] Port: Bubble, Bubble II, Bubble III, Insert, Select
-- [ ] Port: Merge, Quick, Slow
-- [ ] Counters: comparisons, swaps/writes, total steps
-- [ ] Tests: each algorithm sorts every scenario, replaying the steps gives the sorted result
+- [x] Project setup (TypeScript, esbuild, node:test, `dist/Classify.html`)
+- [x] Step model: compare(i, j), swap(i, j), write(i, value), finished
+- [x] Element generator with scenarios 1 to 5 (common data shared between windows)
+- [x] Port: Bubble, Bubble II, Bubble III, Insert, Select
+- [x] Port: Merge, Quick, Slow
+- [x] Counters: comparisons, swaps/writes, total steps
+- [x] Tests: each algorithm sorts every scenario, replaying the steps gives the sorted result
 
-Milestone: `npm test` is green for all algorithms.
+Milestone: `npm test` is green for all algorithms. (Done: 60 tests; `dist/Classify.html` shows a small table of all algorithms with their counters.)
 
 ## Phase 2 - Configuration
 

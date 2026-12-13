@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classify</title>
+<meta name="claude:search" content="Classify compares sorting algorithms such as bubble sort, quick sort, merge sort and slow sort. This early version shows a table with the number of comparisons, swaps and writes each algorithm needs for the same start data. Plain grey page with one table, similar to a sorting visualizer.">
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 24px; background: #e6e6e6; color: #222; }
+  h1 { margin: 0 0 4px; }
+  p.note { margin: 0 0 16px; color: #555; }
+  .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+  label { display: flex; gap: 6px; align-items: center; }
+  input[type=number] { width: 70px; }
+  table { border-collapse: collapse; background: #fff; }
+  th, td { padding: 6px 12px; border: 1px solid #bbb; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  tr.ok td:last-child { color: #176b2c; }
+  tr.bad td:last-child { color: #b00020; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Classify</h1>
+<p class="note">Phase 1: core only (steps, algorithms, generator). The windows follow in phase 3.
+Below every algorithm sorts the same common data (Scenario 3) once.</p>
+<div class="bar">
+  <label>Count <input id="count" type="number" min="1" max="1000" value="30"></label>
+  <label>MaxValue <input id="max" type="number" min="1" value="100"></label>
+  <label>Scenario <select id="scenario"></select></label>
+  <button id="run">Run all</button>
+</div>
+<div id="out"></div>
+<!--SCRIPT-->
+</body>
+</html>

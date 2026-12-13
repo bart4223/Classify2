@@ -1,0 +1,17 @@
+{
+  "name": "classify",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Visualizes and compares sorting algorithms",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.0",
+    "typescript": "^5.6.0"
+  }
+}
