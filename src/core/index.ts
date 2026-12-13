@@ -20,3 +20,6 @@ export {
   TICK_UNIT_MS,
 } from "./config.ts";
 export type { ClassifyConfig, ItemConfig, ConfigResult } from "./config.ts";
+export { Ticker } from "./ticker.ts";
+export { Session, SortItem } from "./session.ts";
+export type { LogEntry, SessionOptions } from "./session.ts";

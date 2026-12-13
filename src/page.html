@@ -4,59 +4,72 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Classify</title>
-<meta name="claude:search" content="Classify compares sorting algorithms such as bubble sort, quick sort, merge sort and slow sort. This early version has a configuration page: pick one of four samples or open an XML file, load it, and see a table with the comparisons, swaps and writes each algorithm needs. Plain grey page with a text area, buttons and a log, similar to a sorting visualizer's setup dialog.">
+<meta name="claude:search" content="Classify visualizes and compares sorting algorithms such as bubble sort, quick sort, merge sort and slow sort. Load a sample or an XML configuration, then watch one window per algorithm sort the same data as animated bars or points, with step counters and a log. Movable grey windows on a grey workspace, similar to a classic sorting visualizer.">
 <style>
   :root { color-scheme: light; }
-  body { font: 14px system-ui, sans-serif; margin: 20px; background: #e6e6e6; color: #222; }
-  h1 { margin: 0 0 4px; }
-  h2 { font-size: 15px; margin: 0 0 8px; }
-  p.note { margin: 0 0 16px; color: #555; }
-  .cols { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
-  .panel { background: #c9c9c9; border: 1px solid #aaa; padding: 12px; box-sizing: border-box; }
-  #config { width: 620px; max-width: 100%; }
-  #result { flex: 1; min-width: 360px; background: #d8d8d8; }
-  .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-  button { padding: 5px 12px; }
-  textarea { width: 100%; box-sizing: border-box; font: 12px ui-monospace, Menlo, monospace; background: #f2f2f2; border: 1px solid #999; }
-  #xml { height: 330px; }
-  #log { height: 90px; background: #a8a8a8; margin-top: 8px; }
-  #help { display: none; white-space: pre-wrap; background: #f2f2f2; border: 1px solid #999; padding: 8px; margin-top: 8px;
-          font: 12px ui-monospace, Menlo, monospace; max-height: 330px; overflow: auto; }
-  dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 0 0 12px; }
-  dt { color: #555; } dd { margin: 0; }
-  table { border-collapse: collapse; background: #fff; }
-  th, td { padding: 5px 10px; border: 1px solid #bbb; text-align: right; }
-  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
-  tr.ok td:last-child { color: #176b2c; }
-  tr.bad td:last-child { color: #b00020; font-weight: 600; }
-  #table { overflow-x: auto; }
-  #empty { color: #555; }
+  * { box-sizing: border-box; }
+  body { font: 14px system-ui, sans-serif; margin: 0; background: #e6e6e6; color: #222; }
+  button { padding: 4px 12px; font: inherit; }
+  button:disabled { opacity: .45; }
+  #controller { background: #7d7d7d; color: #fff; padding: 10px 16px 8px; position: sticky; top: 0; z-index: 100000; }
+  #controller h1 { margin: 0 14px 0 0; font-size: 20px; display: inline-block; vertical-align: middle; }
+  #controller .row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+  #controller label { display: flex; gap: 6px; align-items: center; }
+  #controller input[type=number] { width: 64px; }
+  #message { margin-top: 6px; min-height: 18px; color: #f0f0f0; }
+  #workspace { position: relative; min-height: 400px; margin: 14px 16px 24px; }
+  .panel { position: absolute; background: #c9c9c9; border: 1px solid #777; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+  .ph { display: flex; align-items: center; gap: 8px; background: #8a8a8a; color: #fff; padding: 4px 6px 4px 10px; cursor: grab; touch-action: none; user-select: none; }
+  .ph.dragging { cursor: grabbing; }
+  .pt { font-weight: 600; }
+  .ps { flex: 1; font-size: 12px; color: #e8e8e8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .px { padding: 0 8px; line-height: 20px; }
+  .pb { padding: 8px 10px 10px; }
+  .tools { display: flex; gap: 14px; margin-bottom: 6px; }
+  .tools label { display: flex; gap: 4px; align-items: center; }
+  canvas.chart { display: block; border: 1px solid #888; }
+  .counts { font: 11px ui-monospace, Menlo, monospace; margin: 6px 0; color: #333; white-space: nowrap; }
+  textarea { width: 100%; font: 12px ui-monospace, Menlo, monospace; border: 1px solid #888; resize: none; }
+  .plog, .cfg-log { background: #a9a9a9; }
+  .cfg-xml { height: 300px; background: #f2f2f2; resize: vertical; }
+  .cfg-log { height: 84px; margin-top: 8px; }
+  .cfg-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .cfg-summary { margin: 8px 0 0; min-height: 18px; }
+  .cfg-help { display: none; white-space: pre-wrap; background: #f2f2f2; border: 1px solid #888; padding: 8px; margin-top: 8px;
+              font: 12px ui-monospace, Menlo, monospace; max-height: 300px; overflow: auto; }
 </style>
 </head>
 <body>
-<h1>Classify</h1>
-<p class="note">Phase 2: configuration. Load a sample or a file; the table shows every item sorting its start data once.
-The windows with the animation follow in phase 3.</p>
-<div class="cols">
-  <div class="panel" id="config">
-    <h2>Configuration</h2>
-    <div class="buttons" id="sampleButtons"></div>
-    <div class="buttons">
-      <button id="openFile">Load file...</button>
-      <button id="load"><b>Load</b></button>
-      <button id="helpBtn">Help</button>
-      <input id="file" type="file" hidden>
-    </div>
-    <textarea id="xml" spellcheck="false" placeholder="Pick a sample, open a file or paste a configuration here."></textarea>
-    <div id="help"></div>
-    <textarea id="log" readonly></textarea>
+<header id="controller">
+  <div class="row">
+    <h1>Classify</h1>
+    <button id="bConfig" type="button">Config</button>
+    <button id="bShow" type="button">Show</button>
+    <button id="bClose" type="button">Close</button>
+    <button id="bInit" type="button">Init</button>
+    <button id="bRun" type="button">Run</button>
+    <button id="bStep" type="button">Step</button>
+    <button id="bClearLog" type="button">Clear Log</button>
+    <label><input id="cTick" type="checkbox"> Tick generator</label>
+    <label>Interval <input id="iInterval" type="number" min="1" max="1000" value="5"> x 10 ms = <span id="sMs">50</span> ms</label>
   </div>
-  <div class="panel" id="result">
-    <h2>Loaded configuration</h2>
-    <div id="summary"><span id="empty">Nothing loaded yet.</span></div>
-    <div id="table"></div>
+  <div id="message"></div>
+</header>
+<main id="workspace"></main>
+
+<template id="tplConfig">
+  <div class="cfg-bar cfg-samples"></div>
+  <div class="cfg-bar">
+    <button type="button" data-act="file">Load file...</button>
+    <button type="button" data-act="load"><b>Load</b></button>
+    <button type="button" data-act="help">Help</button>
+    <input class="cfg-file" type="file" hidden>
   </div>
-</div>
+  <textarea class="cfg-xml" spellcheck="false" placeholder="Pick a sample, open a file or paste a configuration here."></textarea>
+  <div class="cfg-summary"></div>
+  <div class="cfg-help"></div>
+  <textarea class="cfg-log" readonly></textarea>
+</template>
 <!--SCRIPT-->
 </body>
 </html>

@@ -1,100 +1,145 @@
-import {
-  ElementGenerator,
-  SCENARIO_DESCRIPTIONS,
-  SortRun,
-  configHelp,
-  getAlgorithm,
-  parseConfig,
-  tickMilliseconds,
-} from "./core/index.ts";
+import { MAX_TICK_INTERVAL, Session, Ticker, TICK_UNIT_MS } from "./core/index.ts";
 import type { ClassifyConfig } from "./core/index.ts";
-import { SAMPLES } from "./samples.ts";
+import { ConfigPanel } from "./ui/configpanel.ts";
+import { placePanels } from "./ui/geometry.ts";
+import { ItemPanel, PANEL_WIDTH } from "./ui/itempanel.ts";
+import { fitWorkspace } from "./ui/panel.ts";
 
-// Phase 2: the configuration page of the old application (samples, text area, load, help, log).
-// The windows with the animation follow in phase 3, until then a table shows each item sorting once.
+// The controller bar (old "Classify-Controller"), the configuration window and one window per
+// algorithm. One shared ticker drives all windows.
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`Element #${id} is missing in page.html`);
   return el as T;
 };
-const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
 
-const xmlArea = $<HTMLTextAreaElement>("xml");
-const logArea = $<HTMLTextAreaElement>("log");
+const workspace = $("workspace");
+const message = $("message");
+const bRun = $<HTMLButtonElement>("bRun");
+const bStep = $<HTMLButtonElement>("bStep");
+const cTick = $<HTMLInputElement>("cTick");
+const iInterval = $<HTMLInputElement>("iInterval");
 
-function log(text: string): void {
-  const t = new Date().toTimeString().slice(0, 8);
-  // newest entry on top, like the old log
-  logArea.value = `${t}  ${text}` + (logArea.value ? `\n${logArea.value}` : "");
-}
+const config = new ConfigPanel(workspace, $<HTMLTemplateElement>("tplConfig"));
+config.panel.moveTo(0, 0);
 
-for (const s of SAMPLES) {
-  const b = document.createElement("button");
-  b.textContent = `Sample ${s.id}`;
-  b.addEventListener("click", () => {
-    xmlArea.value = s.xml;
-    log(`Configuration Sample ${s.id} submitted...`);
-  });
-  $("sampleButtons").append(b);
-}
+let session: Session | null = null;
+let panels: ItemPanel[] = [];
+const ticker = new Ticker();
+let wasRunning = false;
 
-const help = $("help");
-help.textContent = configHelp();
-$("helpBtn").addEventListener("click", () => {
-  help.style.display = help.style.display === "block" ? "none" : "block";
-});
+const say = (text: string): void => {
+  message.textContent = text;
+};
 
-// no accept filter on purpose, so files with any extension stay visible
-const fileInput = $<HTMLInputElement>("file");
-$("openFile").addEventListener("click", () => fileInput.click());
-fileInput.addEventListener("change", async () => {
-  const file = fileInput.files?.[0];
-  fileInput.value = "";
-  if (!file) return;
-  try {
-    xmlArea.value = await file.text();
-    log(`File ${file.name} opened...`);
-  } catch (e) {
-    log(`Could not read ${file.name}: ${e instanceof Error ? e.message : String(e)}`);
+function updateControls(): void {
+  const loaded = session !== null;
+  const running = session?.running ?? false;
+  const tickMode = session?.tickEnabled ?? true;
+  for (const id of ["bShow", "bClose", "bInit", "bClearLog"]) $<HTMLButtonElement>(id).disabled = !loaded;
+  bRun.disabled = !loaded || !tickMode;
+  bRun.textContent = running ? "Stop" : "Run";
+  bStep.disabled = !loaded || running;
+  cTick.disabled = !loaded;
+  iInterval.disabled = !loaded;
+  if (session) {
+    cTick.checked = session.tickEnabled;
+    iInterval.value = String(session.interval);
+    $("sMs").textContent = String(session.tickMs);
   }
-});
-
-function showConfig(config: ClassifyConfig): void {
-  const tick = config.tickGenerator.enabled
-    ? `tick generator, every ${tickMilliseconds(config)} ms (interval ${config.tickGenerator.interval})`
-    : "step by step";
-  $("summary").innerHTML = `<dl>
-    <dt>Name</dt><dd>${esc(config.name) || "-"}</dd>
-    <dt>Description</dt><dd>${esc(config.description) || "-"}</dd>
-    <dt>Elements</dt><dd>${config.count}, values 1 to ${config.maxValue}</dd>
-    <dt>Run mode</dt><dd>${esc(tick)}</dd>
-    <dt>Windows</dt><dd>${config.items.length}</dd></dl>`;
-
-  // one generator per configuration: "common" scenarios hand the same data to every item
-  const generator = new ElementGenerator(config.count, config.maxValue);
-  generator.newCommonData();
-  const rows = config.items.map((item) => {
-    const run = new SortRun(getAlgorithm(item.algorithm), generator.fill(item.scenario));
-    while (run.next());
-    const sorted = run.elements.every((x, i, a) => i === 0 || a[i - 1] <= x);
-    const c = run.counts;
-    return `<tr class="${sorted ? "ok" : "bad"}"><td>${esc(item.algorithm)}</td><td title="${esc(SCENARIO_DESCRIPTIONS[item.scenario])}">${item.scenario}</td><td>${c.comparisons}</td><td>${c.swaps}</td><td>${c.writes}</td><td>${c.steps}</td><td>${sorted ? "sorted" : "NOT SORTED"}</td></tr>`;
-  });
-  $("table").innerHTML = `<table><tr><th>Algorithm</th><th>Scenario</th><th>Comparisons</th><th>Swaps</th><th>Writes</th><th>Steps</th><th>Result</th></tr>${rows.join("")}</table>`;
 }
 
-function load(): void {
-  const result = parseConfig(xmlArea.value);
-  for (const w of result.warnings) log(`Warning: ${w}`);
-  if (!result.ok) {
-    for (const e of [...result.errors].reverse()) log(`Error: ${e}`);
-    log("No valid config available!");
+function buildWindows(c: ClassifyConfig): void {
+  for (const p of panels) p.panel.destroy();
+  session = new Session(c);
+  panels = session.items.map((item) => new ItemPanel(workspace, item, c.maxValue));
+  const width = workspace.clientWidth || window.innerWidth - 32;
+  const positions = placePanels(panels.length, width, PANEL_WIDTH, 430, 12);
+  panels.forEach((p, i) => p.panel.moveTo(positions[i].x, positions[i].y));
+  fitWorkspace(workspace);
+  ticker.reset();
+  wasRunning = false;
+}
+
+config.onLoaded = (c, hadWarnings) => {
+  buildWindows(c);
+  // the windows start with fresh data, so Run can be pressed right away
+  say(`Configuration ${c.description || c.name || "(unnamed)"} loaded with ${c.items.length} sort environments...`);
+  if (!hadWarnings) config.panel.hide();
+  updateControls();
+};
+
+$("bConfig").addEventListener("click", () => {
+  config.panel.show();
+});
+$("bShow").addEventListener("click", () => panels.forEach((p) => p.panel.show()));
+$("bClose").addEventListener("click", () => panels.forEach((p) => p.panel.hide()));
+$("bInit").addEventListener("click", () => {
+  if (!session) return;
+  session.init();
+  ticker.reset();
+  say("Initialized with new data. Press Run or Step...");
+  updateControls();
+});
+bRun.addEventListener("click", () => {
+  if (!session) return;
+  if (session.running) {
+    session.stop();
+    say("Stopped.");
+  } else if (session.allFinished) {
+    say("All sorts are finished. Press Init to start again.");
+  } else if (session.start()) {
+    ticker.reset();
+    say("Running...");
+  }
+  updateControls();
+});
+bStep.addEventListener("click", () => {
+  if (!session) return;
+  if (session.allFinished) {
+    say("All sorts are finished. Press Init to start again.");
     return;
   }
-  showConfig(result.config);
-  const c = result.config;
-  log(`Configuration ${c.description || c.name || "(unnamed)"} loaded with ${c.items.length} sort environments...`);
+  session.tick();
+  if (session.allFinished) say("All sorts are finished.");
+  updateControls();
+});
+$("bClearLog").addEventListener("click", () => session?.clearLog());
+cTick.addEventListener("change", () => {
+  if (!session) return;
+  session.setTickEnabled(cTick.checked);
+  say(cTick.checked ? "Tick generator on. Press Run." : "Step by step. Press Step.");
+  updateControls();
+});
+iInterval.addEventListener("input", () => {
+  if (!session) return;
+  const v = Number(iInterval.value);
+  if (!Number.isInteger(v) || v < 1 || v > MAX_TICK_INTERVAL) return; // wait until the number is valid
+  session.setInterval(v);
+  $("sMs").textContent = String(v * TICK_UNIT_MS);
+});
+iInterval.addEventListener("change", updateControls);
+
+let last = performance.now();
+function frame(now: number): void {
+  const elapsed = now - last;
+  last = now;
+  if (session?.running) {
+    const n = ticker.due(elapsed, session.tickMs);
+    for (let i = 0; i < n && session.running; i++) session.tick();
+  }
+  if (session) {
+    if (wasRunning && !session.running) {
+      if (session.allFinished) say("All sorts are finished.");
+      updateControls();
+    }
+    wasRunning = session.running;
+    for (const p of panels) if (p.panel.visible) p.render(session);
+  }
+  requestAnimationFrame(frame);
 }
 
-$("load").addEventListener("click", load);
+say("Welcome to Classify... Open the config and load a sample...");
+updateControls();
+requestAnimationFrame(frame);

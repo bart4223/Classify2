@@ -4,59 +4,72 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Classify</title>
-<meta name="claude:search" content="Classify compares sorting algorithms such as bubble sort, quick sort, merge sort and slow sort. This early version has a configuration page: pick one of four samples or open an XML file, load it, and see a table with the comparisons, swaps and writes each algorithm needs. Plain grey page with a text area, buttons and a log, similar to a sorting visualizer's setup dialog.">
+<meta name="claude:search" content="Classify visualizes and compares sorting algorithms such as bubble sort, quick sort, merge sort and slow sort. Load a sample or an XML configuration, then watch one window per algorithm sort the same data as animated bars or points, with step counters and a log. Movable grey windows on a grey workspace, similar to a classic sorting visualizer.">
 <style>
   :root { color-scheme: light; }
-  body { font: 14px system-ui, sans-serif; margin: 20px; background: #e6e6e6; color: #222; }
-  h1 { margin: 0 0 4px; }
-  h2 { font-size: 15px; margin: 0 0 8px; }
-  p.note { margin: 0 0 16px; color: #555; }
-  .cols { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
-  .panel { background: #c9c9c9; border: 1px solid #aaa; padding: 12px; box-sizing: border-box; }
-  #config { width: 620px; max-width: 100%; }
-  #result { flex: 1; min-width: 360px; background: #d8d8d8; }
-  .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-  button { padding: 5px 12px; }
-  textarea { width: 100%; box-sizing: border-box; font: 12px ui-monospace, Menlo, monospace; background: #f2f2f2; border: 1px solid #999; }
-  #xml { height: 330px; }
-  #log { height: 90px; background: #a8a8a8; margin-top: 8px; }
-  #help { display: none; white-space: pre-wrap; background: #f2f2f2; border: 1px solid #999; padding: 8px; margin-top: 8px;
-          font: 12px ui-monospace, Menlo, monospace; max-height: 330px; overflow: auto; }
-  dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 0 0 12px; }
-  dt { color: #555; } dd { margin: 0; }
-  table { border-collapse: collapse; background: #fff; }
-  th, td { padding: 5px 10px; border: 1px solid #bbb; text-align: right; }
-  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
-  tr.ok td:last-child { color: #176b2c; }
-  tr.bad td:last-child { color: #b00020; font-weight: 600; }
-  #table { overflow-x: auto; }
-  #empty { color: #555; }
+  * { box-sizing: border-box; }
+  body { font: 14px system-ui, sans-serif; margin: 0; background: #e6e6e6; color: #222; }
+  button { padding: 4px 12px; font: inherit; }
+  button:disabled { opacity: .45; }
+  #controller { background: #7d7d7d; color: #fff; padding: 10px 16px 8px; position: sticky; top: 0; z-index: 100000; }
+  #controller h1 { margin: 0 14px 0 0; font-size: 20px; display: inline-block; vertical-align: middle; }
+  #controller .row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+  #controller label { display: flex; gap: 6px; align-items: center; }
+  #controller input[type=number] { width: 64px; }
+  #message { margin-top: 6px; min-height: 18px; color: #f0f0f0; }
+  #workspace { position: relative; min-height: 400px; margin: 14px 16px 24px; }
+  .panel { position: absolute; background: #c9c9c9; border: 1px solid #777; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+  .ph { display: flex; align-items: center; gap: 8px; background: #8a8a8a; color: #fff; padding: 4px 6px 4px 10px; cursor: grab; touch-action: none; user-select: none; }
+  .ph.dragging { cursor: grabbing; }
+  .pt { font-weight: 600; }
+  .ps { flex: 1; font-size: 12px; color: #e8e8e8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .px { padding: 0 8px; line-height: 20px; }
+  .pb { padding: 8px 10px 10px; }
+  .tools { display: flex; gap: 14px; margin-bottom: 6px; }
+  .tools label { display: flex; gap: 4px; align-items: center; }
+  canvas.chart { display: block; border: 1px solid #888; }
+  .counts { font: 11px ui-monospace, Menlo, monospace; margin: 6px 0; color: #333; white-space: nowrap; }
+  textarea { width: 100%; font: 12px ui-monospace, Menlo, monospace; border: 1px solid #888; resize: none; }
+  .plog, .cfg-log { background: #a9a9a9; }
+  .cfg-xml { height: 300px; background: #f2f2f2; resize: vertical; }
+  .cfg-log { height: 84px; margin-top: 8px; }
+  .cfg-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .cfg-summary { margin: 8px 0 0; min-height: 18px; }
+  .cfg-help { display: none; white-space: pre-wrap; background: #f2f2f2; border: 1px solid #888; padding: 8px; margin-top: 8px;
+              font: 12px ui-monospace, Menlo, monospace; max-height: 300px; overflow: auto; }
 </style>
 </head>
 <body>
-<h1>Classify</h1>
-<p class="note">Phase 2: configuration. Load a sample or a file; the table shows every item sorting its start data once.
-The windows with the animation follow in phase 3.</p>
-<div class="cols">
-  <div class="panel" id="config">
-    <h2>Configuration</h2>
-    <div class="buttons" id="sampleButtons"></div>
-    <div class="buttons">
-      <button id="openFile">Load file...</button>
-      <button id="load"><b>Load</b></button>
-      <button id="helpBtn">Help</button>
-      <input id="file" type="file" hidden>
-    </div>
-    <textarea id="xml" spellcheck="false" placeholder="Pick a sample, open a file or paste a configuration here."></textarea>
-    <div id="help"></div>
-    <textarea id="log" readonly></textarea>
+<header id="controller">
+  <div class="row">
+    <h1>Classify</h1>
+    <button id="bConfig" type="button">Config</button>
+    <button id="bShow" type="button">Show</button>
+    <button id="bClose" type="button">Close</button>
+    <button id="bInit" type="button">Init</button>
+    <button id="bRun" type="button">Run</button>
+    <button id="bStep" type="button">Step</button>
+    <button id="bClearLog" type="button">Clear Log</button>
+    <label><input id="cTick" type="checkbox"> Tick generator</label>
+    <label>Interval <input id="iInterval" type="number" min="1" max="1000" value="5"> x 10 ms = <span id="sMs">50</span> ms</label>
   </div>
-  <div class="panel" id="result">
-    <h2>Loaded configuration</h2>
-    <div id="summary"><span id="empty">Nothing loaded yet.</span></div>
-    <div id="table"></div>
+  <div id="message"></div>
+</header>
+<main id="workspace"></main>
+
+<template id="tplConfig">
+  <div class="cfg-bar cfg-samples"></div>
+  <div class="cfg-bar">
+    <button type="button" data-act="file">Load file...</button>
+    <button type="button" data-act="load"><b>Load</b></button>
+    <button type="button" data-act="help">Help</button>
+    <input class="cfg-file" type="file" hidden>
   </div>
-</div>
+  <textarea class="cfg-xml" spellcheck="false" placeholder="Pick a sample, open a file or paste a configuration here."></textarea>
+  <div class="cfg-summary"></div>
+  <div class="cfg-help"></div>
+  <textarea class="cfg-log" readonly></textarea>
+</template>
 <script>
 "use strict";
 (() => {
@@ -356,7 +369,7 @@ The windows with the animation follow in phase 3.</p>
     }
     /** True when the algorithm has no further step and the display is at the end. */
     get finished() {
-      return this.done && this.pos === this.history.length;
+      return this.peek() === void 0;
     }
     reset() {
       this.elements_ = [...this.initial];
@@ -366,22 +379,23 @@ The windows with the animation follow in phase 3.</p>
       this.pos = 0;
       this.counts_ = { comparisons: 0, swaps: 0, writes: 0, steps: 0 };
     }
+    /** The step that next() would apply, without applying it. */
+    peek() {
+      if (this.pos < this.history.length) return this.history[this.pos];
+      if (this.done || !this.source) return void 0;
+      const r = this.source.next();
+      if (r.done) {
+        this.done = true;
+        this.source = null;
+        return void 0;
+      }
+      this.history.push(r.value);
+      return r.value;
+    }
     /** Applies the next step. Returns it, or undefined when the sort is finished. */
     next() {
-      let step;
-      if (this.pos < this.history.length) {
-        step = this.history[this.pos];
-      } else {
-        if (this.done || !this.source) return void 0;
-        const r = this.source.next();
-        if (r.done) {
-          this.done = true;
-          this.source = null;
-          return void 0;
-        }
-        step = r.value;
-        this.history.push(step);
-      }
+      const step = this.peek();
+      if (!step) return void 0;
       this.apply(step);
       this.pos++;
       this.trimHistory();
@@ -447,8 +461,8 @@ The windows with the animation follow in phase 3.</p>
   // src/core/xml.ts
   var XmlError = class extends Error {
     line;
-    constructor(message, line) {
-      super(`${message} (line ${line})`);
+    constructor(message2, line) {
+      super(`${message2} (line ${line})`);
       this.name = "XmlError";
       this.line = line;
     }
@@ -464,8 +478,8 @@ The windows with the animation follow in phase 3.</p>
       for (let i = 0; i < p && i < src.length; i++) if (src.charCodeAt(i) === 10) n++;
       return n;
     };
-    const fail = (message, p = pos) => {
-      throw new XmlError(message, lineAt(p));
+    const fail = (message2, p = pos) => {
+      throw new XmlError(message2, lineAt(p));
     };
     const skipSpace = () => {
       while (pos < src.length && /\s/.test(src[pos])) pos++;
@@ -592,8 +606,8 @@ The windows with the animation follow in phase 3.</p>
   var DEFAULT_TICK_INTERVAL = 5;
   var MAX_TICK_INTERVAL = 1e3;
   var TICK_UNIT_MS = 10;
-  function tickMilliseconds(config) {
-    return config.tickGenerator.interval * TICK_UNIT_MS;
+  function tickMilliseconds(config2) {
+    return config2.tickGenerator.interval * TICK_UNIT_MS;
   }
   function parseConfig(xml) {
     const errors = [];
@@ -713,6 +727,196 @@ ${scen}
 Load a sample and customize your Classify adventure.`;
   }
 
+  // src/core/ticker.ts
+  var Ticker = class {
+    acc = 0;
+    /** Longer pauses (hidden tab, slow frame) are not caught up, the backlog is dropped. */
+    maxElapsed;
+    constructor(maxElapsed = 250) {
+      this.maxElapsed = maxElapsed;
+    }
+    /** Ticks that are due after `elapsedMs`, for a tick every `intervalMs`. */
+    due(elapsedMs, intervalMs) {
+      if (!(intervalMs > 0)) throw new RangeError(`intervalMs must be positive, got ${intervalMs}`);
+      this.acc += Math.min(Math.max(elapsedMs, 0), this.maxElapsed);
+      const n = Math.floor(this.acc / intervalMs);
+      this.acc -= n * intervalMs;
+      return n;
+    }
+    reset() {
+      this.acc = 0;
+    }
+  };
+
+  // src/core/session.ts
+  var SortItem = class {
+    index;
+    algorithm;
+    scenario;
+    title;
+    run;
+    /** Oldest entry first. */
+    log = [];
+    lastStep;
+    /** Counts up whenever the data or the counters change, so a display knows when to redraw. */
+    revision = 0;
+    startedAt = null;
+    finishedAt = null;
+    constructor(index, algorithm, scenario, title, data) {
+      this.index = index;
+      this.algorithm = algorithm;
+      this.scenario = scenario;
+      this.title = title;
+      this.run = new SortRun(algorithm, data);
+    }
+    get finished() {
+      return this.run.finished;
+    }
+  };
+  var Session = class {
+    config;
+    items;
+    /** Counts up when running, mode or interval change. */
+    revision = 0;
+    generator;
+    now;
+    progressEvery;
+    running_ = false;
+    tickEnabled_;
+    interval_;
+    constructor(config2, options = {}) {
+      this.config = config2;
+      this.now = options.now ?? Date.now;
+      this.progressEvery = options.progressEvery ?? 100;
+      this.generator = new ElementGenerator(config2.count, config2.maxValue, options.random ?? Math.random);
+      this.tickEnabled_ = config2.tickGenerator.enabled;
+      this.interval_ = config2.tickGenerator.interval;
+      this.generator.newCommonData();
+      const seen = /* @__PURE__ */ new Map();
+      const total = /* @__PURE__ */ new Map();
+      for (const it of config2.items) total.set(it.algorithm, (total.get(it.algorithm) ?? 0) + 1);
+      this.items = config2.items.map((it, index) => {
+        const algorithm = getAlgorithm(it.algorithm);
+        const n = (seen.get(it.algorithm) ?? 0) + 1;
+        seen.set(it.algorithm, n);
+        const title = (total.get(it.algorithm) ?? 0) > 1 ? `${algorithm.title} #${n}` : algorithm.title;
+        return new SortItem(index, algorithm, it.scenario, title, this.generator.fill(it.scenario));
+      });
+      for (const item of this.items) {
+        if (item.finished) {
+          this.logStart(item);
+          this.logEnd(item);
+        }
+      }
+    }
+    get running() {
+      return this.running_;
+    }
+    /** true: the tick generator drives the run, false: step by step */
+    get tickEnabled() {
+      return this.tickEnabled_;
+    }
+    /** In units of 10 ms. */
+    get interval() {
+      return this.interval_;
+    }
+    get tickMs() {
+      return this.interval_ * TICK_UNIT_MS;
+    }
+    get allFinished() {
+      return this.items.every((i) => i.finished);
+    }
+    setTickEnabled(enabled) {
+      this.tickEnabled_ = enabled;
+      if (!enabled) this.running_ = false;
+      this.revision++;
+    }
+    setInterval(interval) {
+      if (!Number.isInteger(interval) || interval < 1 || interval > MAX_TICK_INTERVAL) {
+        throw new RangeError(`Interval must be a whole number from 1 to ${MAX_TICK_INTERVAL}, got ${interval}`);
+      }
+      this.interval_ = interval;
+      this.revision++;
+    }
+    /** Stops, creates new common data and gives every item fresh start data. Logs are kept. */
+    init() {
+      this.running_ = false;
+      this.generator.newCommonData();
+      for (const item of this.items) {
+        item.run = new SortRun(item.algorithm, this.generator.fill(item.scenario));
+        item.lastStep = void 0;
+        item.startedAt = null;
+        item.finishedAt = null;
+        item.revision++;
+        if (item.finished) {
+          this.logStart(item);
+          this.logEnd(item);
+        }
+      }
+      this.revision++;
+    }
+    /** Starts the tick generator. Returns false when it cannot run (step by step, or all done). */
+    start() {
+      if (!this.tickEnabled_ || this.allFinished) return false;
+      this.running_ = true;
+      this.revision++;
+      return true;
+    }
+    stop() {
+      if (this.running_) {
+        this.running_ = false;
+        this.revision++;
+      }
+    }
+    /** Returns whether it is running afterwards. */
+    toggleRun() {
+      if (this.running_) this.stop();
+      else this.start();
+      return this.running_;
+    }
+    /** One step for every item that is not finished. Returns how many items advanced. */
+    tick() {
+      let advanced = 0;
+      for (const item of this.items) {
+        if (item.finished) continue;
+        if (item.startedAt === null) this.logStart(item);
+        item.lastStep = item.run.next();
+        item.revision++;
+        advanced++;
+        const steps = item.run.counts.steps;
+        if (this.progressEvery > 0 && steps % this.progressEvery === 0) this.log(item, `Steps so far: ${steps}...`);
+        if (item.finished) this.logEnd(item);
+      }
+      if (this.running_ && this.allFinished) {
+        this.running_ = false;
+        this.revision++;
+      }
+      return advanced;
+    }
+    clearLog() {
+      for (const item of this.items) {
+        item.log = [];
+        item.revision++;
+      }
+    }
+    log(item, text) {
+      item.log.push({ time: this.now(), text });
+      item.revision++;
+    }
+    logStart(item) {
+      item.startedAt = this.now();
+      this.log(item, `Start sort of ${item.run.elements.length} elements`);
+    }
+    logEnd(item) {
+      item.finishedAt = this.now();
+      const c = item.run.counts;
+      const seconds = ((item.finishedAt - (item.startedAt ?? item.finishedAt)) / 1e3).toFixed(1);
+      this.log(item, `Time used ${seconds} seconds`);
+      this.log(item, `Sort in ${c.steps} steps (${c.comparisons} comparisons, ${c.swaps} swaps, ${c.writes} writes)`);
+      this.log(item, `End sort of ${item.run.elements.length} elements`);
+    }
+  };
+
   // samples/sample01.xml
   var sample01_default = '<?xml version="1.0"?>\n<ClassifyManager>\n    <Name>SAMPLE01</Name>\n    <Description>Sample 01</Description>\n    <ElementGenerator>\n         <Count>30</Count>\n         <MaxValue>100</MaxValue>\n    </ElementGenerator>\n    <TickGenerator>\n        <Enabled>true</Enabled>\n        <Interval>5</Interval>\n    </TickGenerator>\n    <Items>\n        <Item>\n            <SortAlgorithm>BubbleSortAlgorithm</SortAlgorithm>\n            <Scenario>Scenario4</Scenario>\n        </Item>\n    </Items>\n</ClassifyManager>\n';
 
@@ -733,79 +937,509 @@ Load a sample and customize your Classify adventure.`;
     { id: "04", xml: sample04_default }
   ];
 
+  // src/ui/panel.ts
+  var zCounter = 10;
+  function fitWorkspace(workspace2) {
+    let bottom = 0;
+    for (const child of Array.from(workspace2.children)) {
+      const el = child;
+      if (!el.classList.contains("panel") || el.style.display === "none") continue;
+      bottom = Math.max(bottom, el.offsetTop + el.offsetHeight);
+    }
+    workspace2.style.minHeight = `${bottom + 24}px`;
+  }
+  var Panel = class {
+    el;
+    body;
+    titleEl;
+    subtitleEl;
+    workspace;
+    constructor(workspace2, options) {
+      this.workspace = workspace2;
+      this.el = document.createElement("div");
+      this.el.className = "panel";
+      this.el.style.width = `${options.width}px`;
+      const head = document.createElement("div");
+      head.className = "ph";
+      this.titleEl = document.createElement("span");
+      this.titleEl.className = "pt";
+      this.subtitleEl = document.createElement("span");
+      this.subtitleEl.className = "ps";
+      const close = document.createElement("button");
+      close.className = "px";
+      close.type = "button";
+      close.title = "Close";
+      close.textContent = "\xD7";
+      head.append(this.titleEl, this.subtitleEl, close);
+      this.body = document.createElement("div");
+      this.body.className = "pb";
+      this.el.append(head, this.body);
+      workspace2.append(this.el);
+      this.setTitle(options.title, options.subtitle ?? "");
+      this.raise();
+      close.addEventListener("click", () => {
+        this.hide();
+        options.onClose?.();
+      });
+      this.el.addEventListener("pointerdown", () => this.raise());
+      this.enableDrag(head);
+    }
+    get visible() {
+      return this.el.style.display !== "none";
+    }
+    setTitle(title, subtitle = "") {
+      this.titleEl.textContent = title;
+      this.subtitleEl.textContent = subtitle;
+      this.subtitleEl.title = subtitle;
+    }
+    moveTo(x, y) {
+      this.el.style.left = `${Math.max(0, x)}px`;
+      this.el.style.top = `${Math.max(0, y)}px`;
+    }
+    show() {
+      this.el.style.display = "";
+      this.raise();
+      fitWorkspace(this.workspace);
+    }
+    hide() {
+      this.el.style.display = "none";
+      fitWorkspace(this.workspace);
+    }
+    raise() {
+      this.el.style.zIndex = String(++zCounter);
+    }
+    destroy() {
+      this.el.remove();
+      fitWorkspace(this.workspace);
+    }
+    enableDrag(handle) {
+      let dx = 0;
+      let dy = 0;
+      let dragging = false;
+      handle.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || e.target.closest("button")) return;
+        dragging = true;
+        dx = e.clientX - this.el.offsetLeft;
+        dy = e.clientY - this.el.offsetTop;
+        handle.setPointerCapture(e.pointerId);
+        handle.classList.add("dragging");
+        e.preventDefault();
+      });
+      handle.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const maxX = Math.max(0, this.workspace.clientWidth - 80);
+        this.moveTo(Math.min(maxX, e.clientX - dx), e.clientY - dy);
+      });
+      const stop = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        handle.classList.remove("dragging");
+        if (handle.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
+        fitWorkspace(this.workspace);
+      };
+      handle.addEventListener("pointerup", stop);
+      handle.addEventListener("pointercancel", stop);
+    }
+  };
+
+  // src/ui/configpanel.ts
+  var esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  var pad2 = (n) => String(n).padStart(2, "0");
+  var ConfigPanel = class {
+    panel;
+    /** Called after a configuration was read successfully. */
+    onLoaded = () => {
+    };
+    xml;
+    logArea;
+    summary;
+    constructor(workspace2, template) {
+      this.panel = new Panel(workspace2, { width: 640, title: "Classify-Configuration" });
+      this.panel.body.append(template.content.cloneNode(true));
+      const q = (sel) => {
+        const el = this.panel.body.querySelector(sel);
+        if (!el) throw new Error(`${sel} is missing in the configuration template`);
+        return el;
+      };
+      this.xml = q(".cfg-xml");
+      this.logArea = q(".cfg-log");
+      this.summary = q(".cfg-summary");
+      for (const s of SAMPLES) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = `Sample ${s.id}`;
+        b.addEventListener("click", () => {
+          this.xml.value = s.xml;
+          this.log(`Configuration Sample ${s.id} submitted...`);
+        });
+        q(".cfg-samples").append(b);
+      }
+      const help = q(".cfg-help");
+      help.textContent = configHelp();
+      q("[data-act=help]").addEventListener("click", () => {
+        help.style.display = help.style.display === "block" ? "none" : "block";
+      });
+      const file = q(".cfg-file");
+      q("[data-act=file]").addEventListener("click", () => file.click());
+      file.addEventListener("change", async () => {
+        const f = file.files?.[0];
+        file.value = "";
+        if (!f) return;
+        try {
+          this.xml.value = await f.text();
+          this.log(`File ${f.name} opened...`);
+        } catch (e) {
+          this.log(`Could not read ${f.name}: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      });
+      q("[data-act=load]").addEventListener("click", () => this.load());
+    }
+    /** Puts a configuration text into the text area and loads it. */
+    loadText(xml) {
+      this.xml.value = xml;
+      this.load();
+    }
+    log(text) {
+      const d = /* @__PURE__ */ new Date();
+      const t = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+      this.logArea.value = `${t}  ${text}` + (this.logArea.value ? `
+${this.logArea.value}` : "");
+    }
+    load() {
+      const result = parseConfig(this.xml.value);
+      for (const w of result.warnings) this.log(`Warning: ${w}`);
+      if (!result.ok) {
+        for (const e of [...result.errors].reverse()) this.log(`Error: ${e}`);
+        this.log("No valid config available!");
+        return;
+      }
+      const c = result.config;
+      const tick = c.tickGenerator.enabled ? `tick generator, every ${tickMilliseconds(c)} ms` : "step by step";
+      this.summary.innerHTML = `<b>${esc(c.description || c.name || "(unnamed)")}</b>: ${c.count} elements (1 to ${c.maxValue}), ${esc(tick)}, ${c.items.length} windows`;
+      this.log(`Configuration ${c.description || c.name || "(unnamed)"} loaded with ${c.items.length} sort environments...`);
+      this.onLoaded(c, result.warnings.length > 0);
+    }
+  };
+
+  // src/ui/geometry.ts
+  function chartArea(width, height) {
+    const left = 10;
+    const right = 10;
+    const top = 26;
+    const bottom = 10;
+    return { x: left, y: top, w: Math.max(1, width - left - right), h: Math.max(1, height - top - bottom) };
+  }
+  function slot(index, count, area) {
+    const w = area.w / count;
+    return { x: area.x + index * w, w };
+  }
+  function barHeight(value, maxValue, area) {
+    if (maxValue <= 0) return 1;
+    return Math.max(1, Math.min(value, maxValue) / maxValue * area.h);
+  }
+  function columnsFor(workspaceWidth, panelWidth, gap) {
+    return Math.max(1, Math.floor((workspaceWidth + gap) / (panelWidth + gap)));
+  }
+  function placePanels(count, workspaceWidth, panelWidth, panelHeight, gap) {
+    const cols = columnsFor(workspaceWidth, panelWidth, gap);
+    const result = [];
+    for (let i = 0; i < count; i++) {
+      result.push({ x: i % cols * (panelWidth + gap), y: Math.floor(i / cols) * (panelHeight + gap) });
+    }
+    return result;
+  }
+
+  // src/ui/chart.ts
+  var COLORS = {
+    background: "#e9e9e9",
+    axis: "#222",
+    bar: "#006400",
+    barDone: "#2a6fb0",
+    compare: "#e0a030",
+    changed: "#c0392b",
+    outline: "rgba(0,0,0,0.55)",
+    indicator1: "#808080",
+    indicator2: "#a9a9a9"
+  };
+  function fitCanvas(canvas, cssWidth, cssHeight) {
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const w = Math.round(cssWidth * dpr);
+    const h = Math.round(cssHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    canvas.style.width = `${cssWidth}px`;
+    canvas.style.height = `${cssHeight}px`;
+  }
+  function drawChart(canvas, cssWidth, cssHeight, state) {
+    fitCanvas(canvas, cssWidth, cssHeight);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const dpr = canvas.width / cssWidth;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = COLORS.background;
+    ctx.fillRect(0, 0, cssWidth, cssHeight);
+    const area = chartArea(cssWidth, cssHeight);
+    const count = state.elements.length;
+    const marked = /* @__PURE__ */ new Map();
+    const step = state.lastStep;
+    if (step && !state.finished) {
+      if (step.kind === "compare") {
+        marked.set(step.i, COLORS.compare);
+        if (step.j >= 0) marked.set(step.j, COLORS.compare);
+      } else if (step.kind === "swap") {
+        marked.set(step.i, COLORS.changed);
+        marked.set(step.j, COLORS.changed);
+      } else {
+        marked.set(step.i, COLORS.changed);
+      }
+    }
+    const base = state.finished ? COLORS.barDone : COLORS.bar;
+    for (let i = 0; i < count; i++) {
+      const s = slot(i, count, area);
+      const h = barHeight(state.elements[i], state.maxValue, area);
+      const top = area.y + area.h - h;
+      ctx.fillStyle = marked.get(i) ?? base;
+      if (state.mode === "bar") {
+        ctx.fillRect(s.x, top, s.w, h);
+      } else {
+        const dot = Math.max(3, Math.min(s.w, 14));
+        ctx.fillRect(s.x + (s.w - dot) / 2, top, dot, dot);
+      }
+      if (s.w >= 4) {
+        ctx.strokeStyle = COLORS.outline;
+        ctx.lineWidth = 1;
+        if (state.mode === "bar") ctx.strokeRect(s.x + 0.5, top + 0.5, s.w - 1, h - 1);
+        else {
+          const dot = Math.max(3, Math.min(s.w, 14));
+          ctx.strokeRect(s.x + (s.w - dot) / 2 + 0.5, top + 0.5, dot - 1, dot - 1);
+        }
+      }
+    }
+    ctx.strokeStyle = COLORS.axis;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(area.x - 2, area.y - 4);
+    ctx.lineTo(area.x - 2, area.y + area.h + 1);
+    ctx.lineTo(area.x + area.w + 2, area.y + area.h + 1);
+    ctx.stroke();
+    if (state.tickIndicator !== 0) {
+      ctx.fillStyle = state.tickIndicator === 1 ? COLORS.indicator1 : COLORS.indicator2;
+      ctx.beginPath();
+      ctx.arc(cssWidth - 22, 13, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // src/ui/itempanel.ts
+  var CANVAS_WIDTH = 400;
+  var CANVAS_HEIGHT = 260;
+  var PANEL_WIDTH = CANVAS_WIDTH + 22;
+  var pad22 = (n) => String(n).padStart(2, "0");
+  var clock = (ms) => {
+    const d = new Date(ms);
+    return `${pad22(d.getHours())}:${pad22(d.getMinutes())}:${pad22(d.getSeconds())}`;
+  };
+  var ItemPanel = class {
+    panel;
+    item;
+    canvas;
+    counts;
+    logArea;
+    maxValue;
+    mode = "bar";
+    seen = { revision: -1, mode: "", running: false, logLength: -1, dpr: 0 };
+    constructor(workspace2, item, maxValue) {
+      this.item = item;
+      this.maxValue = maxValue;
+      this.panel = new Panel(workspace2, {
+        width: PANEL_WIDTH,
+        title: item.title,
+        subtitle: `${item.scenario} - ${SCENARIO_DESCRIPTIONS[item.scenario]}`
+      });
+      const tools = document.createElement("div");
+      tools.className = "tools";
+      for (const [value, label] of [["bar", "Bar"], ["point", "Point"]]) {
+        const l = document.createElement("label");
+        const r = document.createElement("input");
+        r.type = "radio";
+        r.name = `mode-${item.index}`;
+        r.value = value;
+        r.checked = value === this.mode;
+        r.addEventListener("change", () => {
+          this.mode = value;
+        });
+        l.append(r, ` ${label}`);
+        tools.append(l);
+      }
+      this.canvas = document.createElement("canvas");
+      this.canvas.className = "chart";
+      this.counts = document.createElement("div");
+      this.counts.className = "counts";
+      this.logArea = document.createElement("textarea");
+      this.logArea.className = "plog";
+      this.logArea.readOnly = true;
+      this.logArea.rows = 4;
+      this.logArea.spellcheck = false;
+      this.panel.body.append(tools, this.canvas, this.counts, this.logArea);
+    }
+    /** Redraws when something changed since the last call. */
+    render(session2) {
+      const item = this.item;
+      const dpr = window.devicePixelRatio || 1;
+      const s = this.seen;
+      if (item.revision !== s.revision || this.mode !== s.mode || session2.running !== s.running || dpr !== s.dpr) {
+        const c = item.run.counts;
+        const finished = item.finished;
+        const blink = Math.floor(c.steps / 10) % 2 === 0 ? 1 : 2;
+        drawChart(this.canvas, CANVAS_WIDTH, CANVAS_HEIGHT, {
+          elements: item.run.elements,
+          maxValue: this.maxValue,
+          mode: this.mode,
+          lastStep: item.lastStep,
+          finished,
+          tickIndicator: !finished && c.steps > 0 ? blink : 0
+        });
+        const state = finished ? "finished" : c.steps === 0 ? "ready" : session2.running ? "running" : "paused";
+        this.counts.textContent = `${state} \xB7 steps ${c.steps} \xB7 compares ${c.comparisons} \xB7 swaps ${c.swaps} \xB7 writes ${c.writes}`;
+        s.revision = item.revision;
+        s.mode = this.mode;
+        s.running = session2.running;
+        s.dpr = dpr;
+      }
+      if (item.log.length !== s.logLength) {
+        this.logArea.value = item.log.map((e) => `${clock(e.time)}  ${e.text}`).reverse().join("\n");
+        s.logLength = item.log.length;
+      }
+    }
+  };
+
   // src/ui.ts
   var $ = (id) => {
     const el = document.getElementById(id);
     if (!el) throw new Error(`Element #${id} is missing in page.html`);
     return el;
   };
-  var esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  var xmlArea = $("xml");
-  var logArea = $("log");
-  function log(text) {
-    const t = (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8);
-    logArea.value = `${t}  ${text}` + (logArea.value ? `
-${logArea.value}` : "");
-  }
-  for (const s of SAMPLES) {
-    const b = document.createElement("button");
-    b.textContent = `Sample ${s.id}`;
-    b.addEventListener("click", () => {
-      xmlArea.value = s.xml;
-      log(`Configuration Sample ${s.id} submitted...`);
-    });
-    $("sampleButtons").append(b);
-  }
-  var help = $("help");
-  help.textContent = configHelp();
-  $("helpBtn").addEventListener("click", () => {
-    help.style.display = help.style.display === "block" ? "none" : "block";
-  });
-  var fileInput = $("file");
-  $("openFile").addEventListener("click", () => fileInput.click());
-  fileInput.addEventListener("change", async () => {
-    const file = fileInput.files?.[0];
-    fileInput.value = "";
-    if (!file) return;
-    try {
-      xmlArea.value = await file.text();
-      log(`File ${file.name} opened...`);
-    } catch (e) {
-      log(`Could not read ${file.name}: ${e instanceof Error ? e.message : String(e)}`);
+  var workspace = $("workspace");
+  var message = $("message");
+  var bRun = $("bRun");
+  var bStep = $("bStep");
+  var cTick = $("cTick");
+  var iInterval = $("iInterval");
+  var config = new ConfigPanel(workspace, $("tplConfig"));
+  config.panel.moveTo(0, 0);
+  var session = null;
+  var panels = [];
+  var ticker = new Ticker();
+  var wasRunning = false;
+  var say = (text) => {
+    message.textContent = text;
+  };
+  function updateControls() {
+    const loaded = session !== null;
+    const running = session?.running ?? false;
+    const tickMode = session?.tickEnabled ?? true;
+    for (const id of ["bShow", "bClose", "bInit", "bClearLog"]) $(id).disabled = !loaded;
+    bRun.disabled = !loaded || !tickMode;
+    bRun.textContent = running ? "Stop" : "Run";
+    bStep.disabled = !loaded || running;
+    cTick.disabled = !loaded;
+    iInterval.disabled = !loaded;
+    if (session) {
+      cTick.checked = session.tickEnabled;
+      iInterval.value = String(session.interval);
+      $("sMs").textContent = String(session.tickMs);
     }
-  });
-  function showConfig(config) {
-    const tick = config.tickGenerator.enabled ? `tick generator, every ${tickMilliseconds(config)} ms (interval ${config.tickGenerator.interval})` : "step by step";
-    $("summary").innerHTML = `<dl>
-    <dt>Name</dt><dd>${esc(config.name) || "-"}</dd>
-    <dt>Description</dt><dd>${esc(config.description) || "-"}</dd>
-    <dt>Elements</dt><dd>${config.count}, values 1 to ${config.maxValue}</dd>
-    <dt>Run mode</dt><dd>${esc(tick)}</dd>
-    <dt>Windows</dt><dd>${config.items.length}</dd></dl>`;
-    const generator = new ElementGenerator(config.count, config.maxValue);
-    generator.newCommonData();
-    const rows = config.items.map((item) => {
-      const run = new SortRun(getAlgorithm(item.algorithm), generator.fill(item.scenario));
-      while (run.next()) ;
-      const sorted = run.elements.every((x, i, a) => i === 0 || a[i - 1] <= x);
-      const c = run.counts;
-      return `<tr class="${sorted ? "ok" : "bad"}"><td>${esc(item.algorithm)}</td><td title="${esc(SCENARIO_DESCRIPTIONS[item.scenario])}">${item.scenario}</td><td>${c.comparisons}</td><td>${c.swaps}</td><td>${c.writes}</td><td>${c.steps}</td><td>${sorted ? "sorted" : "NOT SORTED"}</td></tr>`;
-    });
-    $("table").innerHTML = `<table><tr><th>Algorithm</th><th>Scenario</th><th>Comparisons</th><th>Swaps</th><th>Writes</th><th>Steps</th><th>Result</th></tr>${rows.join("")}</table>`;
   }
-  function load() {
-    const result = parseConfig(xmlArea.value);
-    for (const w of result.warnings) log(`Warning: ${w}`);
-    if (!result.ok) {
-      for (const e of [...result.errors].reverse()) log(`Error: ${e}`);
-      log("No valid config available!");
+  function buildWindows(c) {
+    for (const p of panels) p.panel.destroy();
+    session = new Session(c);
+    panels = session.items.map((item) => new ItemPanel(workspace, item, c.maxValue));
+    const width = workspace.clientWidth || window.innerWidth - 32;
+    const positions = placePanels(panels.length, width, PANEL_WIDTH, 430, 12);
+    panels.forEach((p, i) => p.panel.moveTo(positions[i].x, positions[i].y));
+    fitWorkspace(workspace);
+    ticker.reset();
+    wasRunning = false;
+  }
+  config.onLoaded = (c, hadWarnings) => {
+    buildWindows(c);
+    say(`Configuration ${c.description || c.name || "(unnamed)"} loaded with ${c.items.length} sort environments...`);
+    if (!hadWarnings) config.panel.hide();
+    updateControls();
+  };
+  $("bConfig").addEventListener("click", () => {
+    config.panel.show();
+  });
+  $("bShow").addEventListener("click", () => panels.forEach((p) => p.panel.show()));
+  $("bClose").addEventListener("click", () => panels.forEach((p) => p.panel.hide()));
+  $("bInit").addEventListener("click", () => {
+    if (!session) return;
+    session.init();
+    ticker.reset();
+    say("Initialized with new data. Press Run or Step...");
+    updateControls();
+  });
+  bRun.addEventListener("click", () => {
+    if (!session) return;
+    if (session.running) {
+      session.stop();
+      say("Stopped.");
+    } else if (session.allFinished) {
+      say("All sorts are finished. Press Init to start again.");
+    } else if (session.start()) {
+      ticker.reset();
+      say("Running...");
+    }
+    updateControls();
+  });
+  bStep.addEventListener("click", () => {
+    if (!session) return;
+    if (session.allFinished) {
+      say("All sorts are finished. Press Init to start again.");
       return;
     }
-    showConfig(result.config);
-    const c = result.config;
-    log(`Configuration ${c.description || c.name || "(unnamed)"} loaded with ${c.items.length} sort environments...`);
+    session.tick();
+    if (session.allFinished) say("All sorts are finished.");
+    updateControls();
+  });
+  $("bClearLog").addEventListener("click", () => session?.clearLog());
+  cTick.addEventListener("change", () => {
+    if (!session) return;
+    session.setTickEnabled(cTick.checked);
+    say(cTick.checked ? "Tick generator on. Press Run." : "Step by step. Press Step.");
+    updateControls();
+  });
+  iInterval.addEventListener("input", () => {
+    if (!session) return;
+    const v = Number(iInterval.value);
+    if (!Number.isInteger(v) || v < 1 || v > MAX_TICK_INTERVAL) return;
+    session.setInterval(v);
+    $("sMs").textContent = String(v * TICK_UNIT_MS);
+  });
+  iInterval.addEventListener("change", updateControls);
+  var last = performance.now();
+  function frame(now) {
+    const elapsed = now - last;
+    last = now;
+    if (session?.running) {
+      const n = ticker.due(elapsed, session.tickMs);
+      for (let i = 0; i < n && session.running; i++) session.tick();
+    }
+    if (session) {
+      if (wasRunning && !session.running) {
+        if (session.allFinished) say("All sorts are finished.");
+        updateControls();
+      }
+      wasRunning = session.running;
+      for (const p of panels) if (p.panel.visible) p.render(session);
+    }
+    requestAnimationFrame(frame);
   }
-  $("load").addEventListener("click", load);
+  say("Welcome to Classify... Open the config and load a sample...");
+  updateControls();
+  requestAnimationFrame(frame);
 })();
 </script>
 </body>

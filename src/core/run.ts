@@ -49,7 +49,7 @@ export class SortRun {
 
   /** True when the algorithm has no further step and the display is at the end. */
   get finished(): boolean {
-    return this.done && this.pos === this.history.length;
+    return this.peek() === undefined;
   }
 
   reset(): void {
@@ -61,22 +61,24 @@ export class SortRun {
     this.counts_ = { comparisons: 0, swaps: 0, writes: 0, steps: 0 };
   }
 
+  /** The step that next() would apply, without applying it. */
+  peek(): Step | undefined {
+    if (this.pos < this.history.length) return this.history[this.pos];
+    if (this.done || !this.source) return undefined;
+    const r = this.source.next();
+    if (r.done) {
+      this.done = true;
+      this.source = null;
+      return undefined;
+    }
+    this.history.push(r.value);
+    return r.value;
+  }
+
   /** Applies the next step. Returns it, or undefined when the sort is finished. */
   next(): Step | undefined {
-    let step: Step | undefined;
-    if (this.pos < this.history.length) {
-      step = this.history[this.pos];
-    } else {
-      if (this.done || !this.source) return undefined;
-      const r = this.source.next();
-      if (r.done) {
-        this.done = true;
-        this.source = null;
-        return undefined;
-      }
-      step = r.value;
-      this.history.push(step);
-    }
+    const step = this.peek();
+    if (!step) return undefined;
     this.apply(step);
     this.pos++;
     this.trimHistory();

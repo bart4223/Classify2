@@ -21,6 +21,14 @@ by Bart4223 before the next one starts.
   doubled elements only give warnings. Defaults for missing parts are the ones of the old app (42 elements, max 400, tick
   generator on) and interval 5 as in all samples. Limits: Count 1 to 1000, Interval 1 to 1000, at least one Item
 - The help text is generated from the algorithm and scenario tables, so it cannot get out of date
+- One tick = one step of every window, so the step counter of a window is also its tick counter. The tick generator drives
+  all windows from one shared ticker, long pauses (hidden tab) are not caught up
+- After Load the windows appear with fresh data, so Run works right away (the old app needed Show and Init first).
+  The configuration window closes after a clean load and stays open when there were warnings
+- Close/Show hide and show all windows, every window also has its own close button. "Quit" is gone (as in Clocks)
+- In step by step mode Run is disabled and Step is used. Mode and interval can be changed in the controller at any time
+- Running stops by itself when every window is sorted. Init stops, creates new data and keeps the logs
+- Chart colours: orange = compared, red = swapped or written, green = bars, blue = sorted. The grey dot blinks while running
 - Phase 5 (extras) is definitely part of the project
 
 ## Phase 0 - Preparation
@@ -59,14 +67,14 @@ Milestone: `SAMPLE01` to `SAMPLE04` load and produce the same setup as in the ol
 
 Goal: a working app like the old one.
 
-- [ ] Page layout, controller panel (Config, Show, Close, Init, Run/Stop, Step, Clear Log)
-- [ ] One movable panel per algorithm with bar and point view
-- [ ] Per-panel log with start, progress, time and totals
-- [ ] Tick generator (interval x 10 ms) and step by step mode
-- [ ] Tick indicator, canvas with devicePixelRatio, shared animation ticker
-- [ ] Browser check with Playwright
+- [x] Page layout, controller panel (Config, Show, Close, Init, Run/Stop, Step, Clear Log)
+- [x] One movable panel per algorithm with bar and point view
+- [x] Per-panel log with start, progress, time and totals
+- [x] Tick generator (interval x 10 ms) and step by step mode
+- [x] Tick indicator, canvas with devicePixelRatio, shared animation ticker
+- [x] Browser check with Playwright
 
-Milestone: sample 04 (SlowSort, Bubble, Quick on the same data) runs side by side.
+Milestone: sample 04 (SlowSort, Bubble, Quick on the same data) runs side by side. (Done: 110 tests plus a browser check with a fake clock that runs all four samples.)
 
 ## Phase 4 - Console, restore, Mac app
 

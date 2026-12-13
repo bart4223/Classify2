@@ -29,6 +29,14 @@ also runs as a Mac app. The old XML sample files still load unchanged.
 | `QuickSortAlgorithm` | Quick sort (pivot in the middle) |
 | `SlowSortAlgorithm` | Slow sort, deliberately inefficient |
 
+## Using it
+
+1. Open **Config**, pick a sample (or open a file) and press **Load**. One window per algorithm appears.
+2. **Run** starts the tick generator, **Step** advances every window by one step, **Init** creates new data.
+3. Windows can be dragged by their title bar. **Close** and **Show** hide and show all of them.
+4. In every window: Bar or Point view, counters (steps, comparisons, swaps, writes) and its own log.
+5. Colours: orange = compared, red = swapped or written, blue = sorted.
+
 ## Configuration
 
 A configuration is an XML file. Everything except the items is optional (defaults: 42 elements, max value 400,
