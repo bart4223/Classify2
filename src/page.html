@@ -37,7 +37,22 @@
   .cfg-summary { margin: 8px 0 0; min-height: 18px; }
   .cfg-help { display: none; white-space: pre-wrap; background: #f2f2f2; border: 1px solid #888; padding: 8px; margin-top: 8px;
               font: 12px ui-monospace, Menlo, monospace; max-height: 300px; overflow: auto; }
+  body.has-console { padding-bottom: 250px; }
+  #console { position: fixed; left: 0; right: 0; bottom: 0; z-index: 200000; background: #2f2f2f; color: #e8e8e8;
+             border-top: 3px solid #7d7d7d; font: 12px ui-monospace, Menlo, monospace; }
+  #console[hidden] { display: none; }
+  .con-bar { display: flex; gap: 10px; align-items: center; background: #7d7d7d; color: #fff; padding: 2px 8px; font-family: system-ui, sans-serif; }
+  .con-bar span { flex: 1; font-size: 11px; color: #e8e8e8; }
+  .con-x { padding: 0 8px; line-height: 18px; }
+  .con-out { height: 150px; overflow-y: auto; padding: 6px 10px; }
+  .con-line { white-space: pre-wrap; word-break: break-word; }
+  .con-line.cmd { color: #9fd3ff; }
+  .con-line.err { color: #ff9b8f; }
+  .con-line.hint { color: #c9c36a; }
+  .con-row { display: flex; gap: 8px; align-items: center; padding: 4px 10px 8px; border-top: 1px solid #555; }
+  .con-in { flex: 1; background: #1f1f1f; color: #fff; border: 1px solid #666; padding: 4px 6px; font: inherit; }
 </style>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
 </head>
 <body>
 <header id="controller">
@@ -50,12 +65,21 @@
     <button id="bRun" type="button">Run</button>
     <button id="bStep" type="button">Step</button>
     <button id="bClearLog" type="button">Clear Log</button>
+    <button id="bSaveLog" type="button" title="Save the logs of all windows as a text file">Save Log</button>
+    <button id="bConsole" type="button">Console</button>
     <label><input id="cTick" type="checkbox"> Tick generator</label>
     <label>Interval <input id="iInterval" type="number" min="1" max="1000" value="5"> x 10 ms = <span id="sMs">50</span> ms</label>
+    <label title="Load the last configuration and settings again when the app starts"><input id="cRestore" type="checkbox"> Restore on start</label>
   </div>
   <div id="message"></div>
 </header>
 <main id="workspace"></main>
+
+<section id="console" hidden aria-label="Console">
+  <div class="con-bar"><b>Console</b> <span>Tab completes, arrow keys walk through the history, type help</span><button class="con-x" type="button" title="Close the console">×</button></div>
+  <div class="con-out"></div>
+  <div class="con-row"><span>&gt;</span><input class="con-in" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="help"></div>
+</section>
 
 <template id="tplConfig">
   <div class="cfg-bar cfg-samples"></div>

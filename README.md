@@ -15,6 +15,10 @@ also runs as a Mac app. The old XML sample files still load unchanged.
 - Step by step mode or tick generator mode (interval = value x 10 ms)
 - Several start-data scenarios, including "common" ones so all windows sort identical data
 - Loads the old XML configuration files (`SAMPLE01` to `SAMPLE04` are the test fixtures)
+- A small console with Tab completion and history (all commands are also on the buttons and in the Mac menu)
+- "Restore on start": the app comes back with the last configuration and settings
+- The logs of all windows can be saved as a text file
+- Runs as a Mac app, with its own icon and menu
 
 ## Algorithms
 
@@ -36,6 +40,38 @@ also runs as a Mac app. The old XML sample files still load unchanged.
 3. Windows can be dragged by their title bar. **Close** and **Show** hide and show all of them.
 4. In every window: Bar or Point view, counters (steps, comparisons, swaps, writes) and its own log.
 5. Colours: orange = compared, red = swapped or written, blue = sorted.
+6. **Save Log** writes the logs of all windows into one text file.
+7. **Restore on start** (off by default) loads the last configuration, tick mode and interval again the next time.
+
+### Console
+
+Press **Console** (or Cmd+K in the Mac app). Tab completes commands and arguments, the arrow keys walk
+through the history, Esc closes it. Commands can be abbreviated as long as that is unique (`ste` = `step`).
+
+| Command | What it does |
+|---|---|
+| `help [command]` | List the commands, or describe one |
+| `sample <id>` | Load a built-in sample (`sample 4` or `sample 04`) |
+| `load` | Load the text in the configuration window |
+| `config` | Show the configuration window |
+| `run`, `stop` | Start or stop the tick generator |
+| `step [count]` | Advance all windows by one step, or by count steps |
+| `init` | Create new data and start over |
+| `interval <n>` | Tick interval in units of 10 ms (1 to 1000) |
+| `tick on\|off` | Tick generator, or off for step by step |
+| `mode bar\|point [window]` | Paint bars or points, in all windows or in one |
+| `windows` | List the windows |
+| `status` | Show state and counters |
+| `clearlog` | Clear all logs |
+| `show`, `close` | Show or hide all windows |
+| `restore on\|off` | Restore on start |
+| `savelog` | Save the logs as a text file |
+
+### Mac app
+
+Installed from Claude as an app, Classify gets a Dock icon and a menu (Classify, Run, Windows, Edit) with
+keyboard shortcuts, for example Cmd+R run/stop, Cmd+T step, Cmd+I init, Cmd+1 to Cmd+4 samples, Cmd+S save log,
+Cmd+K console. Cmd+Q comes from Claude's own menu.
 
 ## Configuration
 
@@ -84,7 +120,7 @@ tick generator on, interval 5). Problems are reported with line numbers:
 ## Development
 
 - TypeScript, bundled with esbuild into one HTML file (`dist/Classify.html`)
-- Core without DOM (`src/core`: steps, generator, algorithms, run, xml, config), tested with `node:test`
+- Core without DOM (`src/core`: steps, generator, algorithms, run, xml, config, session, console and commands, saved state, log text), tested with `node:test`
 - `samples/` holds the four old sample files, unchanged. They are test data and built-in samples
 - `npm install`, `npm test`, `npm run check` (types), `npm run build`
 - UI separated (`ui.ts`, `page.html`), checked in the browser with Playwright

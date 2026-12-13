@@ -23,6 +23,7 @@ export class ItemPanel {
   private readonly logArea: HTMLTextAreaElement;
   private readonly maxValue: number;
   private mode: PaintMode = "bar";
+  private readonly radios: HTMLInputElement[] = [];
   private seen = { revision: -1, mode: "", running: false, logLength: -1, dpr: 0 };
 
   constructor(workspace: HTMLElement, item: SortItem, maxValue: number) {
@@ -46,6 +47,7 @@ export class ItemPanel {
       r.addEventListener("change", () => {
         this.mode = value;
       });
+      this.radios.push(r);
       l.append(r, ` ${label}`);
       tools.append(l);
     }
@@ -60,6 +62,11 @@ export class ItemPanel {
     this.logArea.rows = 4;
     this.logArea.spellcheck = false;
     this.panel.body.append(tools, this.canvas, this.counts, this.logArea);
+  }
+
+  setMode(mode: PaintMode): void {
+    this.mode = mode;
+    for (const r of this.radios) r.checked = r.value === mode;
   }
 
   /** Redraws when something changed since the last call. */

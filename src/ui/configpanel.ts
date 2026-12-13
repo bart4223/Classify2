@@ -11,6 +11,8 @@ export class ConfigPanel {
   readonly panel: Panel;
   /** Called after a configuration was read successfully. */
   onLoaded: (config: ClassifyConfig, hadWarnings: boolean) => void = () => {};
+  /** Text of the last configuration that loaded without errors ("" before). */
+  loadedXml = "";
   private readonly xml: HTMLTextAreaElement;
   private readonly logArea: HTMLTextAreaElement;
   private readonly summary: HTMLDivElement;
@@ -31,10 +33,7 @@ export class ConfigPanel {
       const b = document.createElement("button");
       b.type = "button";
       b.textContent = `Sample ${s.id}`;
-      b.addEventListener("click", () => {
-        this.xml.value = s.xml;
-        this.log(`Configuration Sample ${s.id} submitted...`);
-      });
+      b.addEventListener("click", () => this.submitSample(s.id));
       q(".cfg-samples").append(b);
     }
 
@@ -62,10 +61,24 @@ export class ConfigPanel {
     q("[data-act=load]").addEventListener("click", () => this.load());
   }
 
-  /** Puts a configuration text into the text area and loads it. */
-  loadText(xml: string): void {
+  /** Puts a sample into the text area (not loaded yet). False when there is no such sample. */
+  submitSample(id: string): boolean {
+    const s = SAMPLES.find((x) => x.id === id);
+    if (!s) return false;
+    this.xml.value = s.xml;
+    this.log(`Configuration Sample ${s.id} submitted...`);
+    return true;
+  }
+
+  /** Puts a configuration text into the text area and loads it. Returns whether it was valid. */
+  loadText(xml: string): boolean {
     this.xml.value = xml;
-    this.load();
+    return this.load();
+  }
+
+  /** Loads whatever the text area holds now. Returns whether it was valid. */
+  loadCurrent(): boolean {
+    return this.load();
   }
 
   log(text: string): void {
@@ -74,13 +87,14 @@ export class ConfigPanel {
     this.logArea.value = `${t}  ${text}` + (this.logArea.value ? `\n${this.logArea.value}` : "");
   }
 
-  private load(): void {
-    const result = parseConfig(this.xml.value);
+  private load(): boolean {
+    const text = this.xml.value;
+    const result = parseConfig(text);
     for (const w of result.warnings) this.log(`Warning: ${w}`);
     if (!result.ok) {
       for (const e of [...result.errors].reverse()) this.log(`Error: ${e}`);
       this.log("No valid config available!");
-      return;
+      return false;
     }
     const c = result.config;
     const tick = c.tickGenerator.enabled
@@ -89,6 +103,8 @@ export class ConfigPanel {
     this.summary.innerHTML =
       `<b>${esc(c.description || c.name || "(unnamed)")}</b>: ${c.count} elements (1 to ${c.maxValue}), ${esc(tick)}, ${c.items.length} windows`;
     this.log(`Configuration ${c.description || c.name || "(unnamed)"} loaded with ${c.items.length} sort environments...`);
+    this.loadedXml = text;
     this.onLoaded(c, result.warnings.length > 0);
+    return true;
   }
 }

@@ -37,7 +37,22 @@
   .cfg-summary { margin: 8px 0 0; min-height: 18px; }
   .cfg-help { display: none; white-space: pre-wrap; background: #f2f2f2; border: 1px solid #888; padding: 8px; margin-top: 8px;
               font: 12px ui-monospace, Menlo, monospace; max-height: 300px; overflow: auto; }
+  body.has-console { padding-bottom: 250px; }
+  #console { position: fixed; left: 0; right: 0; bottom: 0; z-index: 200000; background: #2f2f2f; color: #e8e8e8;
+             border-top: 3px solid #7d7d7d; font: 12px ui-monospace, Menlo, monospace; }
+  #console[hidden] { display: none; }
+  .con-bar { display: flex; gap: 10px; align-items: center; background: #7d7d7d; color: #fff; padding: 2px 8px; font-family: system-ui, sans-serif; }
+  .con-bar span { flex: 1; font-size: 11px; color: #e8e8e8; }
+  .con-x { padding: 0 8px; line-height: 18px; }
+  .con-out { height: 150px; overflow-y: auto; padding: 6px 10px; }
+  .con-line { white-space: pre-wrap; word-break: break-word; }
+  .con-line.cmd { color: #9fd3ff; }
+  .con-line.err { color: #ff9b8f; }
+  .con-line.hint { color: #c9c36a; }
+  .con-row { display: flex; gap: 8px; align-items: center; padding: 4px 10px 8px; border-top: 1px solid #555; }
+  .con-in { flex: 1; background: #1f1f1f; color: #fff; border: 1px solid #666; padding: 4px 6px; font: inherit; }
 </style>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
 </head>
 <body>
 <header id="controller">
@@ -50,12 +65,21 @@
     <button id="bRun" type="button">Run</button>
     <button id="bStep" type="button">Step</button>
     <button id="bClearLog" type="button">Clear Log</button>
+    <button id="bSaveLog" type="button" title="Save the logs of all windows as a text file">Save Log</button>
+    <button id="bConsole" type="button">Console</button>
     <label><input id="cTick" type="checkbox"> Tick generator</label>
     <label>Interval <input id="iInterval" type="number" min="1" max="1000" value="5"> x 10 ms = <span id="sMs">50</span> ms</label>
+    <label title="Load the last configuration and settings again when the app starts"><input id="cRestore" type="checkbox"> Restore on start</label>
   </div>
   <div id="message"></div>
 </header>
 <main id="workspace"></main>
+
+<section id="console" hidden aria-label="Console">
+  <div class="con-bar"><b>Console</b> <span>Tab completes, arrow keys walk through the history, type help</span><button class="con-x" type="button" title="Close the console">×</button></div>
+  <div class="con-out"></div>
+  <div class="con-row"><span>&gt;</span><input class="con-in" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="help"></div>
+</section>
 
 <template id="tplConfig">
   <div class="cfg-bar cfg-samples"></div>
@@ -917,6 +941,355 @@ Load a sample and customize your Classify adventure.`;
     }
   };
 
+  // src/core/console.ts
+  function tokenize(line) {
+    const out = [];
+    let cur = "";
+    let inWord = false;
+    let quoted = false;
+    for (const ch of line) {
+      if (ch === '"') {
+        quoted = !quoted;
+        inWord = true;
+      } else if (!quoted && /\s/.test(ch)) {
+        if (inWord) out.push(cur);
+        cur = "";
+        inWord = false;
+      } else {
+        cur += ch;
+        inWord = true;
+      }
+    }
+    if (inWord) out.push(cur);
+    return out;
+  }
+  function commonPrefix(words) {
+    if (words.length === 0) return "";
+    let p = words[0];
+    for (const w of words) {
+      let i = 0;
+      while (i < p.length && i < w.length && p[i].toLowerCase() === w[i].toLowerCase()) i++;
+      p = p.slice(0, i);
+    }
+    return p;
+  }
+  var CommandTable = class {
+    defs;
+    constructor(defs) {
+      const names = /* @__PURE__ */ new Set();
+      for (const d of defs) {
+        if (!/^[a-z][a-z0-9-]*$/.test(d.name)) throw new Error(`Bad command name: ${d.name}`);
+        if (names.has(d.name)) throw new Error(`Double command: ${d.name}`);
+        names.add(d.name);
+      }
+      this.defs = [...defs].sort((a, b) => a.name.localeCompare(b.name));
+    }
+    get names() {
+      return this.defs.map((d) => d.name);
+    }
+    find(name) {
+      return this.defs.find((d) => d.name === name.toLowerCase());
+    }
+    /** Exact name, or a unique abbreviation. */
+    resolve(word) {
+      const w = word.toLowerCase();
+      const exact = this.find(w);
+      if (exact) return { def: exact };
+      const hits = this.defs.filter((d) => d.name.startsWith(w));
+      if (hits.length === 1) return { def: hits[0] };
+      if (hits.length === 0) return { error: `Unknown command "${word}". Type help.` };
+      return { error: `"${word}" is ambiguous: ${hits.map((d) => d.name).join(", ")}` };
+    }
+    /** The help text, generated from the table. */
+    helpText(name) {
+      if (name) {
+        const { def, error } = this.resolve(name);
+        if (!def) throw new Error(error);
+        return `${def.name}${def.usage ? " " + def.usage : ""}
+  ${def.help}`;
+      }
+      const left = this.defs.map((d) => d.usage ? `${d.name} ${d.usage}` : d.name);
+      const w = Math.max(...left.map((l) => l.length));
+      return this.defs.map((d, i) => `${left[i].padEnd(w + 2)}${d.help}`).join("\n");
+    }
+    execute(ctx, line) {
+      const words = tokenize(line);
+      if (words.length === 0) return { ok: true, text: "" };
+      const { def, error } = this.resolve(words[0]);
+      if (!def) return { ok: false, text: error ?? "Unknown command." };
+      const args = words.slice(1);
+      const min = def.min ?? 0;
+      const max = def.max ?? min;
+      if (args.length < min || args.length > max) {
+        return { ok: false, text: `Usage: ${def.name}${def.usage ? " " + def.usage : ""}` };
+      }
+      try {
+        return { ok: true, text: def.run(ctx, args) };
+      } catch (e) {
+        return { ok: false, text: e instanceof Error ? e.message : String(e) };
+      }
+    }
+    /** Completes the last word of the line. More than one candidate: the common part and the list. */
+    complete(ctx, line) {
+      const endsWithSpace = /\s$/.test(line);
+      const words = tokenize(line);
+      const index = endsWithSpace ? words.length : Math.max(0, words.length - 1);
+      const partial = endsWithSpace ? "" : words[index] ?? "";
+      let candidates = [];
+      if (index === 0) {
+        candidates = this.names;
+      } else {
+        const { def } = this.resolve(words[0]);
+        candidates = def?.complete?.(ctx, index - 1, words.slice(1, index)) ?? [];
+      }
+      const hits = candidates.filter((c) => c.toLowerCase().startsWith(partial.toLowerCase()));
+      if (hits.length === 0) return { line, options: [] };
+      const prefix = commonPrefix(hits);
+      const head = words.slice(0, index).map(quoteWord).join(" ");
+      const word = hits.length === 1 ? hits[0] : prefix;
+      const rest = hits.length === 1 ? " " : "";
+      const done = (head ? head + " " : "") + quoteWord(word) + rest;
+      return { line: done, options: hits.length > 1 ? hits : [] };
+    }
+  };
+  function quoteWord(w) {
+    return /\s/.test(w) ? `"${w}"` : w;
+  }
+  var CommandHistory = class {
+    lines = [];
+    limit;
+    pos = 0;
+    constructor(limit = 100) {
+      this.limit = limit;
+    }
+    add(line) {
+      const t = line.trim();
+      if (t && this.lines[this.lines.length - 1] !== t) this.lines.push(t);
+      if (this.lines.length > this.limit) this.lines.shift();
+      this.pos = this.lines.length;
+    }
+    /** Older line (stays on the oldest), or undefined when there is none. */
+    older() {
+      if (this.lines.length === 0) return void 0;
+      if (this.pos > 0) this.pos--;
+      return this.lines[this.pos];
+    }
+    /** Newer line, or "" after the newest. */
+    newer() {
+      if (this.pos >= this.lines.length) return "";
+      this.pos++;
+      return this.lines[this.pos] ?? "";
+    }
+  };
+
+  // src/core/commands.ts
+  var MAX_STEP_COUNT = 1e5;
+  function whole(text, name, min, max) {
+    if (!/^\d+$/.test(text)) throw new Error(`${name} must be a whole number from ${min} to ${max}.`);
+    const n = Number(text);
+    if (n < min || n > max) throw new Error(`${name} must be a whole number from ${min} to ${max}.`);
+    return n;
+  }
+  function onOff(text) {
+    const t = text.toLowerCase();
+    if (t === "on") return true;
+    if (t === "off") return false;
+    throw new Error('Please say "on" or "off".');
+  }
+  function needLoaded(a) {
+    if (!a.loaded()) throw new Error("Nothing loaded yet. Try: sample 1");
+  }
+  var COMMANDS = new CommandTable([
+    {
+      name: "help",
+      usage: "[command]",
+      help: "List the commands, or describe one.",
+      max: 1,
+      complete: () => COMMANDS.names,
+      run: (_a, args) => COMMANDS.helpText(args[0])
+    },
+    {
+      name: "sample",
+      usage: "<id>",
+      help: "Load a built-in sample configuration.",
+      min: 1,
+      complete: (a, i) => i === 0 ? a.sampleIds() : [],
+      run: (a, args) => a.loadSample(args[0])
+    },
+    { name: "load", usage: "", help: "Load the text in the configuration window.", run: (a) => a.loadConfig() },
+    {
+      name: "config",
+      usage: "",
+      help: "Show the configuration window.",
+      run: (a) => {
+        a.showConfig();
+        return "Configuration window shown.";
+      }
+    },
+    { name: "run", usage: "", help: "Start the tick generator.", run: (a) => (needLoaded(a), a.run()) },
+    { name: "stop", usage: "", help: "Stop the tick generator.", run: (a) => (needLoaded(a), a.stop()) },
+    {
+      name: "step",
+      usage: "[count]",
+      help: `Advance all windows by one step, or by count steps (up to ${MAX_STEP_COUNT}).`,
+      max: 1,
+      run: (a, args) => (needLoaded(a), a.step(args[0] === void 0 ? 1 : whole(args[0], "Count", 1, MAX_STEP_COUNT)))
+    },
+    { name: "init", usage: "", help: "Create new data and start over.", run: (a) => (needLoaded(a), a.init()) },
+    {
+      name: "interval",
+      usage: "<n>",
+      help: `Tick interval in units of 10 ms, 1 to ${MAX_TICK_INTERVAL}.`,
+      min: 1,
+      run: (a, args) => (needLoaded(a), a.setInterval(whole(args[0], "Interval", 1, MAX_TICK_INTERVAL)))
+    },
+    {
+      name: "tick",
+      usage: "on|off",
+      help: "Tick generator on, or off for step by step.",
+      min: 1,
+      complete: (_a, i) => i === 0 ? ["on", "off"] : [],
+      run: (a, args) => (needLoaded(a), a.setTick(onOff(args[0])))
+    },
+    {
+      name: "mode",
+      usage: "bar|point [window]",
+      help: "Paint bars or points, in all windows or in window number n.",
+      min: 1,
+      max: 2,
+      complete: (a, i) => i === 0 ? ["bar", "point"] : i === 1 ? a.windowTitles().map((_t, k) => String(k + 1)) : [],
+      run: (a, args) => {
+        needLoaded(a);
+        const m = args[0].toLowerCase();
+        if (m !== "bar" && m !== "point") throw new Error('Mode must be "bar" or "point".');
+        const count = a.windowTitles().length;
+        const w = args[1] === void 0 ? void 0 : whole(args[1], "Window", 1, count);
+        return a.setMode(m, w);
+      }
+    },
+    {
+      name: "windows",
+      usage: "",
+      help: "List the windows.",
+      run: (a) => {
+        needLoaded(a);
+        return a.windowTitles().map((t, i) => `${i + 1}  ${t}`).join("\n");
+      }
+    },
+    { name: "status", usage: "", help: "Show state and counters.", run: (a) => a.status() },
+    { name: "clearlog", usage: "", help: "Clear the logs of all windows.", run: (a) => (needLoaded(a), a.clearLog()) },
+    {
+      name: "show",
+      usage: "",
+      help: "Show all windows.",
+      run: (a) => {
+        needLoaded(a);
+        a.showAll();
+        return "Windows shown.";
+      }
+    },
+    {
+      name: "close",
+      usage: "",
+      help: "Hide all windows.",
+      run: (a) => {
+        needLoaded(a);
+        a.closeAll();
+        return "Windows closed.";
+      }
+    },
+    {
+      name: "restore",
+      usage: "on|off",
+      help: "Restore the configuration and settings when the app starts again.",
+      min: 1,
+      complete: (_a, i) => i === 0 ? ["on", "off"] : [],
+      run: (a, args) => a.setRestore(onOff(args[0]))
+    },
+    { name: "savelog", usage: "", help: "Save the logs of all windows as a text file.", run: (a) => (needLoaded(a), a.saveLog()) }
+  ]);
+
+  // src/core/persist.ts
+  var STATE_VERSION = 1;
+  var MAX_SAVED_XML = 1e5;
+  var OFF_STATE = { version: STATE_VERSION, restore: false, xml: "", tickEnabled: true, interval: 5 };
+  function parseState(raw) {
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+    const r = raw;
+    if (r.version !== STATE_VERSION) return null;
+    if (typeof r.restore !== "boolean") return null;
+    const xml = typeof r.xml === "string" && r.xml.length <= MAX_SAVED_XML ? r.xml : "";
+    const tickEnabled = typeof r.tickEnabled === "boolean" ? r.tickEnabled : true;
+    let interval = typeof r.interval === "number" && Number.isFinite(r.interval) ? Math.round(r.interval) : 5;
+    interval = Math.min(MAX_TICK_INTERVAL, Math.max(1, interval));
+    return { version: STATE_VERSION, restore: r.restore, xml, tickEnabled, interval };
+  }
+  function stateToSave(s) {
+    if (!s.restore) return { ...OFF_STATE };
+    return { ...s, version: STATE_VERSION, xml: s.xml.length <= MAX_SAVED_XML ? s.xml : "" };
+  }
+  var SaveGate = class {
+    write;
+    lastWritten;
+    wanted = null;
+    busy = false;
+    failures = 0;
+    /** `known` is what the store already holds, so an unchanged start state is not written back. */
+    constructor(write, known = null) {
+      this.write = write;
+      this.lastWritten = known ? JSON.stringify(stateToSave(known)) : null;
+    }
+    async request(state) {
+      const json = JSON.stringify(stateToSave(state));
+      if (json === this.lastWritten && !this.busy) return;
+      this.wanted = json;
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        while (this.wanted !== null && this.wanted !== this.lastWritten) {
+          const next = this.wanted;
+          this.wanted = null;
+          try {
+            await this.write(next);
+            this.lastWritten = next;
+          } catch {
+            this.failures++;
+            break;
+          }
+        }
+      } finally {
+        this.busy = false;
+      }
+    }
+  };
+
+  // src/core/logtext.ts
+  var pad2 = (n) => String(n).padStart(2, "0");
+  function formatClock(ms) {
+    const d = new Date(ms);
+    return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  }
+  function logText(session2, heading, now) {
+    const d = new Date(now);
+    const stamp = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${formatClock(now)}`;
+    const lines = [`Classify log - ${heading}`, `Saved ${stamp}`, ""];
+    for (const item of session2.items) {
+      const c = item.run.counts;
+      lines.push(`== ${item.title} (${item.scenario}) ==`);
+      lines.push(
+        `${item.finished ? "sorted" : "not finished"}, steps ${item.run.position}, compares ${c.comparisons}, swaps ${c.swaps}, writes ${c.writes}`
+      );
+      if (item.log.length === 0) lines.push("(no log entries)");
+      for (const e of item.log) lines.push(`${formatClock(e.time)}  ${e.text}`);
+      lines.push("");
+    }
+    return lines.join("\n");
+  }
+  function logFileName(now) {
+    const d = new Date(now);
+    return `Classify-log-${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}.txt`;
+  }
+
   // samples/sample01.xml
   var sample01_default = '<?xml version="1.0"?>\n<ClassifyManager>\n    <Name>SAMPLE01</Name>\n    <Description>Sample 01</Description>\n    <ElementGenerator>\n         <Count>30</Count>\n         <MaxValue>100</MaxValue>\n    </ElementGenerator>\n    <TickGenerator>\n        <Enabled>true</Enabled>\n        <Interval>5</Interval>\n    </TickGenerator>\n    <Items>\n        <Item>\n            <SortAlgorithm>BubbleSortAlgorithm</SortAlgorithm>\n            <Scenario>Scenario4</Scenario>\n        </Item>\n    </Items>\n</ClassifyManager>\n';
 
@@ -936,6 +1309,105 @@ Load a sample and customize your Classify adventure.`;
     { id: "03", xml: sample03_default },
     { id: "04", xml: sample04_default }
   ];
+
+  // src/ui/appicon.ts
+  var BARS = [0.34, 0.5, 0.2, 0.78, 0.62, 0.92, 0.44];
+  var COLORS = ["#2e9b4f", "#2e9b4f", "#e0841a", "#d33a2c", "#2e9b4f", "#2f6fd0", "#2f6fd0"];
+  function drawIcon(size = 256) {
+    const c = document.createElement("canvas");
+    c.width = c.height = size;
+    const g = c.getContext("2d");
+    if (!g) return "";
+    const s = size / 256;
+    g.scale(s, s);
+    const r = 52;
+    g.beginPath();
+    g.roundRect(8, 8, 240, 240, r);
+    g.fillStyle = "#5f5f5f";
+    g.fill();
+    g.beginPath();
+    g.roundRect(8, 8, 240, 112, [r, r, 0, 0]);
+    g.fillStyle = "#7d7d7d";
+    g.fill();
+    const left = 38;
+    const gap = 8;
+    const w = (256 - 2 * left - gap * (BARS.length - 1)) / BARS.length;
+    const base = 216;
+    const maxH = 150;
+    BARS.forEach((v, i) => {
+      const h = maxH * v;
+      g.fillStyle = COLORS[i];
+      g.beginPath();
+      g.roundRect(left + i * (w + gap), base - h, w, h, 4);
+      g.fill();
+    });
+    return c.toDataURL("image/png");
+  }
+
+  // src/ui/appmenu.ts
+  function buildMenu(a, sampleIds) {
+    const cmd = (line) => () => a.command(line);
+    return [
+      {
+        label: "Classify",
+        submenu: [
+          { label: "Config", accelerator: "CmdOrCtrl+E", click: cmd("config") },
+          { label: "Load", accelerator: "CmdOrCtrl+Return", click: cmd("load") },
+          { label: "Samples", submenu: sampleIds.map((id, i) => ({ label: `Sample ${id}`, accelerator: `CmdOrCtrl+${i + 1}`, click: cmd(`sample ${id}`) })) },
+          { type: "separator" },
+          { label: "Save Log...", accelerator: "CmdOrCtrl+S", click: cmd("savelog") },
+          { label: "Console", accelerator: "CmdOrCtrl+K", click: () => a.toggleConsole() }
+        ]
+      },
+      {
+        label: "Run",
+        submenu: [
+          { label: "Run / Stop", accelerator: "CmdOrCtrl+R", click: () => a.toggleRun() },
+          { label: "Step", accelerator: "CmdOrCtrl+T", click: cmd("step") },
+          { label: "Init", accelerator: "CmdOrCtrl+I", click: cmd("init") },
+          { label: "Clear Log", accelerator: "CmdOrCtrl+L", click: cmd("clearlog") }
+        ]
+      },
+      {
+        label: "Windows",
+        submenu: [
+          { label: "Show", accelerator: "CmdOrCtrl+Shift+O", click: cmd("show") },
+          { label: "Close", accelerator: "CmdOrCtrl+Shift+X", click: cmd("close") },
+          { type: "separator" },
+          { label: "Paint Bars", accelerator: "CmdOrCtrl+B", click: cmd("mode bar") },
+          { label: "Paint Points", accelerator: "CmdOrCtrl+Shift+P", click: cmd("mode point") }
+        ]
+      },
+      { role: "editMenu" }
+    ];
+  }
+
+  // src/ui/capabilities.ts
+  function useCapability(name, timeoutMs) {
+    const c = globalThis.claude;
+    if (!c || typeof c.use !== "function") return Promise.resolve(null);
+    const asked = c.use(name).then(
+      (v) => v ?? null,
+      () => null
+    );
+    if (timeoutMs === void 0) return asked;
+    return Promise.race([asked, new Promise((r) => setTimeout(() => r(null), timeoutMs))]);
+  }
+  function withTimeout(p, ms) {
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error("timeout")), ms);
+      p.then(
+        (v) => {
+          clearTimeout(t);
+          resolve(v);
+        },
+        (e) => {
+          clearTimeout(t);
+          reject(e);
+        }
+      );
+    });
+  }
 
   // src/ui/panel.ts
   var zCounter = 10;
@@ -1044,12 +1516,14 @@ Load a sample and customize your Classify adventure.`;
 
   // src/ui/configpanel.ts
   var esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  var pad2 = (n) => String(n).padStart(2, "0");
+  var pad22 = (n) => String(n).padStart(2, "0");
   var ConfigPanel = class {
     panel;
     /** Called after a configuration was read successfully. */
     onLoaded = () => {
     };
+    /** Text of the last configuration that loaded without errors ("" before). */
+    loadedXml = "";
     xml;
     logArea;
     summary;
@@ -1068,10 +1542,7 @@ Load a sample and customize your Classify adventure.`;
         const b = document.createElement("button");
         b.type = "button";
         b.textContent = `Sample ${s.id}`;
-        b.addEventListener("click", () => {
-          this.xml.value = s.xml;
-          this.log(`Configuration Sample ${s.id} submitted...`);
-        });
+        b.addEventListener("click", () => this.submitSample(s.id));
         q(".cfg-samples").append(b);
       }
       const help = q(".cfg-help");
@@ -1094,30 +1565,121 @@ Load a sample and customize your Classify adventure.`;
       });
       q("[data-act=load]").addEventListener("click", () => this.load());
     }
-    /** Puts a configuration text into the text area and loads it. */
+    /** Puts a sample into the text area (not loaded yet). False when there is no such sample. */
+    submitSample(id) {
+      const s = SAMPLES.find((x) => x.id === id);
+      if (!s) return false;
+      this.xml.value = s.xml;
+      this.log(`Configuration Sample ${s.id} submitted...`);
+      return true;
+    }
+    /** Puts a configuration text into the text area and loads it. Returns whether it was valid. */
     loadText(xml) {
       this.xml.value = xml;
-      this.load();
+      return this.load();
+    }
+    /** Loads whatever the text area holds now. Returns whether it was valid. */
+    loadCurrent() {
+      return this.load();
     }
     log(text) {
       const d = /* @__PURE__ */ new Date();
-      const t = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+      const t = `${pad22(d.getHours())}:${pad22(d.getMinutes())}:${pad22(d.getSeconds())}`;
       this.logArea.value = `${t}  ${text}` + (this.logArea.value ? `
 ${this.logArea.value}` : "");
     }
     load() {
-      const result = parseConfig(this.xml.value);
+      const text = this.xml.value;
+      const result = parseConfig(text);
       for (const w of result.warnings) this.log(`Warning: ${w}`);
       if (!result.ok) {
         for (const e of [...result.errors].reverse()) this.log(`Error: ${e}`);
         this.log("No valid config available!");
-        return;
+        return false;
       }
       const c = result.config;
       const tick = c.tickGenerator.enabled ? `tick generator, every ${tickMilliseconds(c)} ms` : "step by step";
       this.summary.innerHTML = `<b>${esc(c.description || c.name || "(unnamed)")}</b>: ${c.count} elements (1 to ${c.maxValue}), ${esc(tick)}, ${c.items.length} windows`;
       this.log(`Configuration ${c.description || c.name || "(unnamed)"} loaded with ${c.items.length} sort environments...`);
+      this.loadedXml = text;
       this.onLoaded(c, result.warnings.length > 0);
+      return true;
+    }
+  };
+
+  // src/ui/consolepanel.ts
+  var MAX_LINES = 300;
+  var ConsolePanel = class {
+    root;
+    out;
+    input;
+    history = new CommandHistory();
+    constructor(root, actions2, onRun) {
+      this.root = root;
+      const out = root.querySelector(".con-out");
+      const input = root.querySelector(".con-in");
+      if (!out || !input) throw new Error("The console markup is missing in page.html");
+      this.out = out;
+      this.input = input;
+      root.querySelector(".con-x")?.addEventListener("click", () => this.hide());
+      root.addEventListener("click", (e) => {
+        if (window.getSelection()?.toString()) return;
+        if (e.target.closest("button")) return;
+        this.input.focus();
+      });
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const line = input.value;
+          input.value = "";
+          if (!line.trim()) return;
+          this.history.add(line);
+          this.print(`> ${line}`, "cmd");
+          const r = COMMANDS.execute(actions2(), line);
+          if (r.text) this.print(r.text, r.ok ? "ok" : "err");
+          onRun(line, r.ok, r.text);
+        } else if (e.key === "Tab") {
+          e.preventDefault();
+          const c = COMMANDS.complete(actions2(), input.value);
+          input.value = c.line;
+          if (c.options.length > 0) this.print(c.options.join("   "), "hint");
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          const l = this.history.older();
+          if (l !== void 0) input.value = l;
+        } else if (e.key === "ArrowDown") {
+          e.preventDefault();
+          input.value = this.history.newer();
+        } else if (e.key === "Escape") {
+          this.hide();
+        }
+      });
+    }
+    get visible() {
+      return !this.root.hidden;
+    }
+    show() {
+      this.root.hidden = false;
+      document.body.classList.add("has-console");
+      this.input.focus();
+    }
+    hide() {
+      this.root.hidden = true;
+      document.body.classList.remove("has-console");
+    }
+    toggle() {
+      if (this.visible) this.hide();
+      else this.show();
+    }
+    print(text, kind = "info") {
+      for (const line of text.split("\n")) {
+        const d = document.createElement("div");
+        d.className = `con-line ${kind}`;
+        d.textContent = line;
+        this.out.append(d);
+      }
+      while (this.out.childElementCount > MAX_LINES) this.out.firstElementChild?.remove();
+      this.out.scrollTop = this.out.scrollHeight;
     }
   };
 
@@ -1150,7 +1712,7 @@ ${this.logArea.value}` : "");
   }
 
   // src/ui/chart.ts
-  var COLORS = {
+  var COLORS2 = {
     background: "#e9e9e9",
     axis: "#222",
     bar: "#006400",
@@ -1178,7 +1740,7 @@ ${this.logArea.value}` : "");
     if (!ctx) return;
     const dpr = canvas.width / cssWidth;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = COLORS.background;
+    ctx.fillStyle = COLORS2.background;
     ctx.fillRect(0, 0, cssWidth, cssHeight);
     const area = chartArea(cssWidth, cssHeight);
     const count = state.elements.length;
@@ -1186,16 +1748,16 @@ ${this.logArea.value}` : "");
     const step = state.lastStep;
     if (step && !state.finished) {
       if (step.kind === "compare") {
-        marked.set(step.i, COLORS.compare);
-        if (step.j >= 0) marked.set(step.j, COLORS.compare);
+        marked.set(step.i, COLORS2.compare);
+        if (step.j >= 0) marked.set(step.j, COLORS2.compare);
       } else if (step.kind === "swap") {
-        marked.set(step.i, COLORS.changed);
-        marked.set(step.j, COLORS.changed);
+        marked.set(step.i, COLORS2.changed);
+        marked.set(step.j, COLORS2.changed);
       } else {
-        marked.set(step.i, COLORS.changed);
+        marked.set(step.i, COLORS2.changed);
       }
     }
-    const base = state.finished ? COLORS.barDone : COLORS.bar;
+    const base = state.finished ? COLORS2.barDone : COLORS2.bar;
     for (let i = 0; i < count; i++) {
       const s = slot(i, count, area);
       const h = barHeight(state.elements[i], state.maxValue, area);
@@ -1208,7 +1770,7 @@ ${this.logArea.value}` : "");
         ctx.fillRect(s.x + (s.w - dot) / 2, top, dot, dot);
       }
       if (s.w >= 4) {
-        ctx.strokeStyle = COLORS.outline;
+        ctx.strokeStyle = COLORS2.outline;
         ctx.lineWidth = 1;
         if (state.mode === "bar") ctx.strokeRect(s.x + 0.5, top + 0.5, s.w - 1, h - 1);
         else {
@@ -1217,7 +1779,7 @@ ${this.logArea.value}` : "");
         }
       }
     }
-    ctx.strokeStyle = COLORS.axis;
+    ctx.strokeStyle = COLORS2.axis;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(area.x - 2, area.y - 4);
@@ -1225,7 +1787,7 @@ ${this.logArea.value}` : "");
     ctx.lineTo(area.x + area.w + 2, area.y + area.h + 1);
     ctx.stroke();
     if (state.tickIndicator !== 0) {
-      ctx.fillStyle = state.tickIndicator === 1 ? COLORS.indicator1 : COLORS.indicator2;
+      ctx.fillStyle = state.tickIndicator === 1 ? COLORS2.indicator1 : COLORS2.indicator2;
       ctx.beginPath();
       ctx.arc(cssWidth - 22, 13, 8, 0, Math.PI * 2);
       ctx.fill();
@@ -1236,10 +1798,10 @@ ${this.logArea.value}` : "");
   var CANVAS_WIDTH = 400;
   var CANVAS_HEIGHT = 260;
   var PANEL_WIDTH = CANVAS_WIDTH + 22;
-  var pad22 = (n) => String(n).padStart(2, "0");
+  var pad23 = (n) => String(n).padStart(2, "0");
   var clock = (ms) => {
     const d = new Date(ms);
-    return `${pad22(d.getHours())}:${pad22(d.getMinutes())}:${pad22(d.getSeconds())}`;
+    return `${pad23(d.getHours())}:${pad23(d.getMinutes())}:${pad23(d.getSeconds())}`;
   };
   var ItemPanel = class {
     panel;
@@ -1249,6 +1811,7 @@ ${this.logArea.value}` : "");
     logArea;
     maxValue;
     mode = "bar";
+    radios = [];
     seen = { revision: -1, mode: "", running: false, logLength: -1, dpr: 0 };
     constructor(workspace2, item, maxValue) {
       this.item = item;
@@ -1270,6 +1833,7 @@ ${this.logArea.value}` : "");
         r.addEventListener("change", () => {
           this.mode = value;
         });
+        this.radios.push(r);
         l.append(r, ` ${label}`);
         tools.append(l);
       }
@@ -1283,6 +1847,10 @@ ${this.logArea.value}` : "");
       this.logArea.rows = 4;
       this.logArea.spellcheck = false;
       this.panel.body.append(tools, this.canvas, this.counts, this.logArea);
+    }
+    setMode(mode) {
+      this.mode = mode;
+      for (const r of this.radios) r.checked = r.value === mode;
     }
     /** Redraws when something changed since the last call. */
     render(session2) {
@@ -1315,6 +1883,60 @@ ${this.logArea.value}` : "");
     }
   };
 
+  // src/ui/store.ts
+  var LOCAL_KEY = "classify.state";
+  var LOAD_TIMEOUT_MS = 1e4;
+  function readLocal() {
+    try {
+      const raw = localStorage.getItem(LOCAL_KEY);
+      return raw === null ? null : parseState(JSON.parse(raw));
+    } catch {
+      return null;
+    }
+  }
+  function writeLocal(json) {
+    try {
+      localStorage.setItem(LOCAL_KEY, json);
+    } catch {
+    }
+  }
+  async function openStore() {
+    let ref = null;
+    const user = await useCapability("user", 8e3);
+    if (user) {
+      try {
+        const id = await withTimeout(user.id(), 8e3);
+        const db = id ? await useCapability("db", 8e3) : null;
+        if (id && db) ref = db.doc(`data/users/${id}/state`);
+      } catch {
+        ref = null;
+      }
+    }
+    let dbReadOk = false;
+    return {
+      kind: ref ? "db" : "local",
+      async load() {
+        if (ref) {
+          try {
+            const snap = await withTimeout(ref.get(), LOAD_TIMEOUT_MS);
+            dbReadOk = true;
+            if (snap.exists) {
+              const s = parseState(snap.data());
+              if (s) return s;
+            }
+          } catch {
+            dbReadOk = false;
+          }
+        }
+        return readLocal();
+      },
+      async save(json) {
+        writeLocal(json);
+        if (ref && dbReadOk) await ref.set(JSON.parse(json));
+      }
+    };
+  }
+
   // src/ui.ts
   var $ = (id) => {
     const el = document.getElementById(id);
@@ -1325,7 +1947,9 @@ ${this.logArea.value}` : "");
   var message = $("message");
   var bRun = $("bRun");
   var bStep = $("bStep");
+  var bSaveLog = $("bSaveLog");
   var cTick = $("cTick");
+  var cRestore = $("cRestore");
   var iInterval = $("iInterval");
   var config = new ConfigPanel(workspace, $("tplConfig"));
   config.panel.moveTo(0, 0);
@@ -1333,9 +1957,35 @@ ${this.logArea.value}` : "");
   var panels = [];
   var ticker = new Ticker();
   var wasRunning = false;
+  var downloads = null;
+  var store = null;
   var say = (text) => {
-    message.textContent = text;
+    message.textContent = text.split("\n")[0];
   };
+  var gate = null;
+  var saveTimer = 0;
+  function currentState() {
+    return {
+      version: STATE_VERSION,
+      restore: cRestore.checked,
+      xml: config.loadedXml,
+      tickEnabled: session?.tickEnabled ?? OFF_STATE.tickEnabled,
+      interval: session?.interval ?? OFF_STATE.interval
+    };
+  }
+  function flushSave() {
+    window.clearTimeout(saveTimer);
+    void gate?.request(currentState());
+  }
+  function scheduleSave() {
+    if (!gate) return;
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(flushSave, 800);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushSave();
+  });
+  window.addEventListener("pagehide", flushSave);
   function updateControls() {
     const loaded = session !== null;
     const running = session?.running ?? false;
@@ -1344,6 +1994,8 @@ ${this.logArea.value}` : "");
     bRun.disabled = !loaded || !tickMode;
     bRun.textContent = running ? "Stop" : "Run";
     bStep.disabled = !loaded || running;
+    bSaveLog.disabled = !loaded || downloads === null;
+    bSaveLog.title = downloads === null ? "Saving files is not available in this view" : "Save the logs of all windows as a text file";
     cTick.disabled = !loaded;
     iInterval.disabled = !loaded;
     if (session) {
@@ -1363,60 +2015,171 @@ ${this.logArea.value}` : "");
     ticker.reset();
     wasRunning = false;
   }
+  var loadedMessage = (c) => `Configuration ${c.description || c.name || "(unnamed)"} loaded with ${c.items.length} sort environments...`;
+  function need() {
+    if (!session) throw new Error("Nothing loaded yet. Try: sample 1");
+    return session;
+  }
+  function doRun() {
+    const s = need();
+    if (s.running) {
+      s.stop();
+      return "Stopped.";
+    }
+    if (!s.tickEnabled) throw new Error("The tick generator is off. Use Step, or: tick on");
+    if (s.allFinished) return "All sorts are finished. Press Init to start again.";
+    s.start();
+    ticker.reset();
+    return "Running...";
+  }
+  function doStop() {
+    const s = need();
+    if (!s.running) return "Not running.";
+    s.stop();
+    return "Stopped.";
+  }
+  function doStep(count) {
+    const s = need();
+    if (s.running) throw new Error("It is running. Stop it first.");
+    if (s.allFinished) return "All sorts are finished. Press Init to start again.";
+    let done = 0;
+    while (done < count && !s.allFinished) {
+      s.tick();
+      done++;
+    }
+    if (s.allFinished) return "All sorts are finished.";
+    return done === 1 ? "One step." : `${done} steps.`;
+  }
+  function doInit() {
+    const s = need();
+    s.init();
+    ticker.reset();
+    return "Initialized with new data. Press Run or Step...";
+  }
+  function doTick(on) {
+    need().setTickEnabled(on);
+    scheduleSave();
+    return on ? "Tick generator on. Press Run." : "Step by step. Press Step.";
+  }
+  function doInterval(n) {
+    need().setInterval(n);
+    scheduleSave();
+    return `Interval ${n} x ${TICK_UNIT_MS} ms = ${n * TICK_UNIT_MS} ms.`;
+  }
+  function doRestore(on) {
+    cRestore.checked = on;
+    scheduleSave();
+    return on ? "The configuration and settings are restored when the app starts." : "Nothing is restored when the app starts. What was saved is cleared.";
+  }
+  function doSaveLog() {
+    const s = need();
+    if (!downloads) throw new Error("Saving files is not available in this view.");
+    const now = Date.now();
+    const name = logFileName(now);
+    const text = logText(s, s.config.description || s.config.name || "(unnamed)", now);
+    downloads.save({ filename: name, data: text }).then(
+      () => report(`Log saved as ${name}.`, true),
+      (e) => {
+        const code = e?.code;
+        report(code === "declined" ? "Saving cancelled." : `Could not save the log: ${e?.message ?? String(e)}`, code === "declined");
+      }
+    );
+    return `Asking where to save ${name}...`;
+  }
+  function doStatus() {
+    const parts = [];
+    if (!session) {
+      parts.push("Nothing loaded.");
+    } else {
+      const s = session;
+      const done = s.items.filter((i) => i.finished).length;
+      parts.push(`${s.config.description || s.config.name || "(unnamed)"}: ${s.items.length} windows, ${done} finished`);
+      parts.push(s.running ? "running" : "not running");
+      parts.push(s.tickEnabled ? `tick generator on, ${s.interval} x ${TICK_UNIT_MS} ms` : "step by step");
+    }
+    parts.push(`restore on start: ${cRestore.checked ? "on" : "off"} (${store ? store.kind === "db" ? "saved in your account" : "saved in this browser" : "storage not ready"})`);
+    return parts.join("\n");
+  }
+  var actions = {
+    sampleIds: () => SAMPLES.map((s) => s.id),
+    loadSample(id) {
+      const key = /^\d$/.test(id) ? `0${id}` : id;
+      if (!config.submitSample(key)) throw new Error(`There is no sample "${id}". Samples: ${SAMPLES.map((s) => s.id).join(", ")}`);
+      return actions.loadConfig();
+    },
+    loadConfig() {
+      if (!config.loadCurrent()) {
+        config.panel.show();
+        throw new Error("The configuration has errors. See the log in the configuration window.");
+      }
+      return session ? loadedMessage(session.config) : "Loaded.";
+    },
+    showConfig: () => config.panel.show(),
+    loaded: () => session !== null,
+    windowTitles: () => session ? session.items.map((i) => i.title) : [],
+    run: doRun,
+    stop: doStop,
+    step: doStep,
+    init: doInit,
+    setInterval: doInterval,
+    setTick: doTick,
+    setMode(mode, window2) {
+      const targets = window2 === void 0 ? panels : [panels[window2 - 1]];
+      for (const p of targets) p.setMode(mode);
+      return window2 === void 0 ? `All windows paint ${mode}s.` : `Window ${window2} paints ${mode}s.`;
+    },
+    clearLog() {
+      need().clearLog();
+      return "Logs cleared.";
+    },
+    showAll: () => panels.forEach((p) => p.panel.show()),
+    closeAll: () => panels.forEach((p) => p.panel.hide()),
+    setRestore: doRestore,
+    saveLog: doSaveLog,
+    status: doStatus
+  };
+  var consolePanel = new ConsolePanel($("console"), () => actions, (_line, _ok, text) => {
+    if (text) say(text);
+    updateControls();
+  });
+  function report(text, plain = false) {
+    consolePanel.print(text, plain ? "info" : "ok");
+    say(text);
+  }
+  function runCommand(line) {
+    const r = COMMANDS.execute(actions, line);
+    if (consolePanel.visible) consolePanel.print(`> ${line}`, "cmd");
+    if (r.text) {
+      if (consolePanel.visible) consolePanel.print(r.text, r.ok ? "ok" : "err");
+      say(r.text);
+    }
+    updateControls();
+  }
   config.onLoaded = (c, hadWarnings) => {
     buildWindows(c);
-    say(`Configuration ${c.description || c.name || "(unnamed)"} loaded with ${c.items.length} sort environments...`);
+    say(loadedMessage(c));
     if (!hadWarnings) config.panel.hide();
     updateControls();
+    scheduleSave();
   };
-  $("bConfig").addEventListener("click", () => {
-    config.panel.show();
-  });
-  $("bShow").addEventListener("click", () => panels.forEach((p) => p.panel.show()));
-  $("bClose").addEventListener("click", () => panels.forEach((p) => p.panel.hide()));
-  $("bInit").addEventListener("click", () => {
-    if (!session) return;
-    session.init();
-    ticker.reset();
-    say("Initialized with new data. Press Run or Step...");
-    updateControls();
-  });
-  bRun.addEventListener("click", () => {
-    if (!session) return;
-    if (session.running) {
-      session.stop();
-      say("Stopped.");
-    } else if (session.allFinished) {
-      say("All sorts are finished. Press Init to start again.");
-    } else if (session.start()) {
-      ticker.reset();
-      say("Running...");
-    }
-    updateControls();
-  });
-  bStep.addEventListener("click", () => {
-    if (!session) return;
-    if (session.allFinished) {
-      say("All sorts are finished. Press Init to start again.");
-      return;
-    }
-    session.tick();
-    if (session.allFinished) say("All sorts are finished.");
-    updateControls();
-  });
-  $("bClearLog").addEventListener("click", () => session?.clearLog());
-  cTick.addEventListener("change", () => {
-    if (!session) return;
-    session.setTickEnabled(cTick.checked);
-    say(cTick.checked ? "Tick generator on. Press Run." : "Step by step. Press Step.");
-    updateControls();
-  });
+  $("bConfig").addEventListener("click", () => config.panel.show());
+  $("bShow").addEventListener("click", () => runCommand("show"));
+  $("bClose").addEventListener("click", () => runCommand("close"));
+  $("bInit").addEventListener("click", () => runCommand("init"));
+  bRun.addEventListener("click", () => runCommand("run"));
+  bStep.addEventListener("click", () => runCommand("step"));
+  $("bClearLog").addEventListener("click", () => runCommand("clearlog"));
+  bSaveLog.addEventListener("click", () => runCommand("savelog"));
+  $("bConsole").addEventListener("click", () => consolePanel.toggle());
+  cTick.addEventListener("change", () => runCommand(`tick ${cTick.checked ? "on" : "off"}`));
+  cRestore.addEventListener("change", () => runCommand(`restore ${cRestore.checked ? "on" : "off"}`));
   iInterval.addEventListener("input", () => {
     if (!session) return;
     const v = Number(iInterval.value);
     if (!Number.isInteger(v) || v < 1 || v > MAX_TICK_INTERVAL) return;
     session.setInterval(v);
     $("sMs").textContent = String(v * TICK_UNIT_MS);
+    scheduleSave();
   });
   iInterval.addEventListener("change", updateControls);
   var last = performance.now();
@@ -1437,6 +2200,53 @@ ${this.logArea.value}` : "");
     }
     requestAnimationFrame(frame);
   }
+  async function restore(s) {
+    const saved = await s.load();
+    cRestore.checked = saved?.restore ?? false;
+    if (saved?.restore && saved.xml && config.loadedXml === "") {
+      if (config.loadText(saved.xml)) {
+        if (session) {
+          session.setTickEnabled(saved.tickEnabled);
+          session.setInterval(saved.interval);
+        }
+        say(`Restored: ${session ? loadedMessage(session.config) : "configuration"}`);
+        updateControls();
+      } else {
+        say("The saved configuration could not be loaded. Open the config to look at it.");
+        config.panel.show();
+      }
+    }
+    gate = new SaveGate((json) => s.save(json), saved);
+  }
+  void (async () => {
+    store = await openStore();
+    await restore(store);
+  })().catch(() => {
+  });
+  void useCapability("downloads").then((d) => {
+    downloads = d;
+    updateControls();
+  });
+  void useCapability("desktop").then(async (desktop) => {
+    if (!desktop) return;
+    try {
+      await desktop.app?.dock?.setIcon(drawIcon());
+    } catch {
+    }
+    try {
+      await desktop.Menu?.setApplicationMenu(
+        buildMenu(
+          {
+            command: runCommand,
+            toggleRun: () => runCommand(session?.running ? "stop" : "run"),
+            toggleConsole: () => consolePanel.toggle()
+          },
+          SAMPLES.map((s) => s.id)
+        )
+      );
+    } catch {
+    }
+  });
   say("Welcome to Classify... Open the config and load a sample...");
   updateControls();
   requestAnimationFrame(frame);
