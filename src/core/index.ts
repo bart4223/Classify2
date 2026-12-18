@@ -30,3 +30,6 @@ export type { AppActions } from "./commands.ts";
 export { parseState, stateToSave, SaveGate, OFF_STATE, STATE_VERSION, MAX_SAVED_XML } from "./persist.ts";
 export type { SavedState } from "./persist.ts";
 export { logText, logFileName, formatClock } from "./logtext.ts";
+export { compareRows } from "./compare.ts";
+export type { CompareRow } from "./compare.ts";
+export { configToXml, configFileName } from "./configxml.ts";

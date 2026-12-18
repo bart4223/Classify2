@@ -159,6 +159,106 @@ function* slow(a: number[]): Generator<Step, void, void> {
   yield* sort(0, a.length - 1);
 }
 
+/** Max-heap in the array, then the largest element is moved to the end again and again. */
+function* heap(a: number[]): Generator<Step, void, void> {
+  function* siftDown(start: number, end: number): Generator<Step, void, void> {
+    let root = start;
+    while (2 * root + 1 <= end) {
+      let child = 2 * root + 1;
+      if (child + 1 <= end) {
+        yield cmp(child, child + 1);
+        if (a[child] < a[child + 1]) child++;
+      }
+      yield cmp(root, child);
+      if (a[root] < a[child]) {
+        yield swap(a, root, child);
+        root = child;
+      } else {
+        return;
+      }
+    }
+  }
+  const n = a.length;
+  for (let start = (n - 2) >> 1; start >= 0; start--) yield* siftDown(start, n - 1);
+  for (let end = n - 1; end > 0; end--) {
+    yield swap(a, 0, end);
+    yield* siftDown(0, end - 1);
+  }
+}
+
+/** Insertion sort over shrinking gaps (1, 4, 13, 40, ... as suggested by Knuth). */
+function* shell(a: number[]): Generator<Step, void, void> {
+  let gap = 1;
+  while (gap * 3 + 1 < a.length) gap = gap * 3 + 1;
+  for (; gap >= 1; gap = (gap - 1) / 3) {
+    for (let i = gap; i < a.length; i++) {
+      for (let j = i; j >= gap; j -= gap) {
+        yield cmp(j - gap, j);
+        if (!(a[j - gap] > a[j])) break;
+        yield swap(a, j - gap, j);
+      }
+    }
+  }
+}
+
+/** Bubble sort that walks forth and back ("shaker sort"). */
+function* cocktail(a: number[]): Generator<Step, void, void> {
+  let lo = 0;
+  let hi = a.length - 1;
+  while (lo < hi) {
+    let last = lo;
+    for (let i = lo; i < hi; i++) {
+      yield cmp(i, i + 1);
+      if (a[i] > a[i + 1]) {
+        yield swap(a, i, i + 1);
+        last = i;
+      }
+    }
+    hi = last;
+    last = hi;
+    for (let i = hi; i > lo; i--) {
+      yield cmp(i - 1, i);
+      if (a[i - 1] > a[i]) {
+        yield swap(a, i - 1, i);
+        last = i;
+      }
+    }
+    lo = last;
+  }
+}
+
+/** One gnome walks along, swaps a wrongly ordered pair and steps back. */
+function* gnome(a: number[]): Generator<Step, void, void> {
+  let pos = 1;
+  while (pos < a.length) {
+    yield cmp(pos - 1, pos);
+    if (!(a[pos - 1] > a[pos])) {
+      pos++;
+    } else {
+      yield swap(a, pos - 1, pos);
+      if (pos > 1) pos--;
+      else pos++;
+    }
+  }
+}
+
+/** LSD radix sort, base 10, for whole numbers from 0 up. No comparisons: it only writes. */
+function* radix(a: number[]): Generator<Step, void, void> {
+  let max = 0;
+  for (const v of a) max = Math.max(max, v);
+  for (let exp = 1; Math.floor(max / exp) > 0; exp *= 10) {
+    const buckets: number[][] = Array.from({ length: 10 }, () => []);
+    for (const v of a) buckets[Math.floor(v / exp) % 10].push(v);
+    let k = 0;
+    for (const b of buckets) {
+      for (const v of b) {
+        if (a[k] !== v) yield put(a, k, v);
+        k++;
+      }
+    }
+  }
+}
+
 export const ALGORITHMS: readonly AlgorithmInfo[] = [
   { name: "BubbleSortAlgorithm", title: "BubbleSort-Algorithm", description: "Classic bubble sort", run: bubble },
   {
@@ -178,6 +278,11 @@ export const ALGORITHMS: readonly AlgorithmInfo[] = [
   { name: "MergeSortAlgorithm", title: "MergeSort-Algorithm", description: "Merge sort", run: merge },
   { name: "QuickSortAlgorithm", title: "QuickSort-Algorithm", description: "Quick sort (pivot in the middle)", run: quick },
   { name: "SlowSortAlgorithm", title: "SlowSort-Algorithm", description: "Slow sort, deliberately inefficient", run: slow },
+  { name: "HeapSortAlgorithm", title: "HeapSort-Algorithm", description: "Heap sort (max-heap in the array)", run: heap },
+  { name: "ShellSortAlgorithm", title: "ShellSort-Algorithm", description: "Shell sort (gaps 1, 4, 13, 40, ...)", run: shell },
+  { name: "CocktailSortAlgorithm", title: "CocktailSort-Algorithm", description: "Cocktail shaker sort, bubble sort in both directions", run: cocktail },
+  { name: "GnomeSortAlgorithm", title: "GnomeSort-Algorithm", description: "Gnome sort, swaps and steps back", run: gnome },
+  { name: "RadixSortAlgorithm", title: "RadixSort-Algorithm", description: "Radix sort (least significant digit first, base 10), only writes", run: radix },
 ];
 
 export function findAlgorithm(name: string): AlgorithmInfo | undefined {

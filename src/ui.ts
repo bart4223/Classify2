@@ -1,5 +1,6 @@
 import {
   COMMANDS,
+  configFileName,
   logFileName,
   logText,
   MAX_TICK_INTERVAL,
@@ -16,6 +17,7 @@ import { drawIcon } from "./ui/appicon.ts";
 import { buildMenu } from "./ui/appmenu.ts";
 import { useCapability } from "./ui/capabilities.ts";
 import type { DesktopCap, DownloadsCap } from "./ui/capabilities.ts";
+import { ComparePanel } from "./ui/comparepanel.ts";
 import { ConfigPanel } from "./ui/configpanel.ts";
 import { ConsolePanel } from "./ui/consolepanel.ts";
 import { placePanels } from "./ui/geometry.ts";
@@ -38,6 +40,7 @@ const workspace = $("workspace");
 const message = $("message");
 const bRun = $<HTMLButtonElement>("bRun");
 const bStep = $<HTMLButtonElement>("bStep");
+const bBack = $<HTMLButtonElement>("bBack");
 const bSaveLog = $<HTMLButtonElement>("bSaveLog");
 const cTick = $<HTMLInputElement>("cTick");
 const cRestore = $<HTMLInputElement>("cRestore");
@@ -46,6 +49,7 @@ const iInterval = $<HTMLInputElement>("iInterval");
 
 const config = new ConfigPanel(workspace, $<HTMLTemplateElement>("tplConfig"));
 config.panel.moveTo(0, 0);
+const compare = new ComparePanel(workspace);
 
 let session: Session | null = null;
 let panels: ItemPanel[] = [];
@@ -97,10 +101,11 @@ function updateControls(): void {
   const loaded = session !== null;
   const running = session?.running ?? false;
   const tickMode = session?.tickEnabled ?? true;
-  for (const id of ["bShow", "bClose", "bInit", "bClearLog"]) $<HTMLButtonElement>(id).disabled = !loaded;
+  for (const id of ["bShow", "bClose", "bInit", "bClearLog", "bCompare"]) $<HTMLButtonElement>(id).disabled = !loaded;
   bRun.disabled = !loaded || !tickMode;
   bRun.textContent = running ? "Stop" : "Run";
   bStep.disabled = !loaded || running;
+  bBack.disabled = !loaded || running || !(session?.canStepBack ?? false);
   bSaveLog.disabled = !loaded || downloads === null;
   bSaveLog.title = downloads === null ? "Saving files is not available in this view" : "Save the logs of all windows as a text file";
   cTick.disabled = !loaded;
@@ -165,6 +170,18 @@ function doStep(count: number): string {
   return done === 1 ? "One step." : `${done} steps.`;
 }
 
+function doBack(count: number): string {
+  const s = need();
+  if (s.running) throw new Error("It is running. Stop it first.");
+  let done = 0;
+  while (done < count && s.canStepBack) {
+    s.stepBack();
+    done++;
+  }
+  if (done === 0) return "Already at the start.";
+  return s.canStepBack ? (done === 1 ? "One step back." : `${done} steps back.`) : "Back at the start.";
+}
+
 function doInit(): string {
   const s = need();
   s.init();
@@ -201,20 +218,33 @@ function doLook(modern: boolean): string {
   return modern ? "Modern look." : "Classic look.";
 }
 
-function doSaveLog(): string {
-  const s = need();
+/** Offers a text file for saving and reports the outcome later, in the console and the message line. */
+function saveText(filename: string, data: string, doneText: string): void {
   if (!downloads) throw new Error("Saving files is not available in this view.");
-  const now = Date.now();
-  const name = logFileName(now);
-  const text = logText(s, s.config.description || s.config.name || "(unnamed)", now);
-  downloads.save({ filename: name, data: text }).then(
-    () => report(`Log saved as ${name}.`, true),
+  downloads.save({ filename, data }).then(
+    () => report(doneText, true),
     (e: unknown) => {
       const code = (e as { code?: string } | null)?.code;
-      report(code === "declined" ? "Saving cancelled." : `Could not save the log: ${(e as Error | null)?.message ?? String(e)}`, code === "declined");
+      report(code === "declined" ? "Saving cancelled." : `Could not save ${filename}: ${(e as Error | null)?.message ?? String(e)}`, code === "declined");
     },
   );
+}
+
+function doSaveLog(): string {
+  const s = need();
+  const now = Date.now();
+  const name = logFileName(now);
+  saveText(name, logText(s, s.config.description || s.config.name || "(unnamed)", now), `Log saved as ${name}.`);
   return `Asking where to save ${name}...`;
+}
+
+function doSaveConfig(): string {
+  if (!downloads) throw new Error("Saving files is not available in this view.");
+  if (!config.saveXml()) {
+    config.panel.show();
+    throw new Error("The configuration has errors. See the log in the configuration window.");
+  }
+  return "Asking where to save the configuration...";
 }
 
 function doStatus(): string {
@@ -248,11 +278,17 @@ const actions: AppActions = {
     return session ? loadedMessage(session.config) : "Loaded.";
   },
   showConfig: () => config.panel.show(),
+  openEditor() {
+    if (!config.editorOpen) config.toggleEditor();
+    else config.panel.show();
+  },
+  saveConfig: doSaveConfig,
   loaded: () => session !== null,
   windowTitles: () => (session ? session.items.map((i) => i.title) : []),
   run: doRun,
   stop: doStop,
   step: doStep,
+  back: doBack,
   init: doInit,
   setInterval: doInterval,
   setTick: doTick,
@@ -265,8 +301,12 @@ const actions: AppActions = {
     need().clearLog();
     return "Logs cleared.";
   },
+  showCompare: () => compare.panel.show(),
   showAll: () => panels.forEach((p) => p.panel.show()),
-  closeAll: () => panels.forEach((p) => p.panel.hide()),
+  closeAll() {
+    panels.forEach((p) => p.panel.hide());
+    compare.panel.hide();
+  },
   setRestore: doRestore,
   setLook: doLook,
   saveLog: doSaveLog,
@@ -299,6 +339,17 @@ function runCommand(line: string): void {
 
 // ---- buttons ----------------------------------------------------------------------------------------
 
+config.onSave = (xml, c) => {
+  const name = configFileName(c);
+  try {
+    saveText(name, xml, `Configuration saved as ${name} (rename it to .xml to use it elsewhere).`);
+    say(`Asking where to save ${name}...`);
+  } catch (e) {
+    config.log((e as Error).message);
+    say((e as Error).message);
+  }
+};
+
 config.onLoaded = (c, hadWarnings) => {
   buildWindows(c);
   // the windows start with fresh data, so Run can be pressed right away
@@ -309,11 +360,13 @@ config.onLoaded = (c, hadWarnings) => {
 };
 
 $("bConfig").addEventListener("click", () => config.panel.show());
+$("bCompare").addEventListener("click", () => runCommand("compare"));
 $("bShow").addEventListener("click", () => runCommand("show"));
 $("bClose").addEventListener("click", () => runCommand("close"));
 $("bInit").addEventListener("click", () => runCommand("init"));
 bRun.addEventListener("click", () => runCommand("run"));
 bStep.addEventListener("click", () => runCommand("step"));
+bBack.addEventListener("click", () => runCommand("back"));
 $("bClearLog").addEventListener("click", () => runCommand("clearlog"));
 bSaveLog.addEventListener("click", () => runCommand("savelog"));
 $("bConsole").addEventListener("click", () => consolePanel.toggle());
@@ -347,6 +400,7 @@ function frame(now: number): void {
     }
     wasRunning = session.running;
     for (const p of panels) if (p.panel.visible) p.render(session);
+    if (compare.panel.visible) compare.render(session);
   }
   requestAnimationFrame(frame);
 }

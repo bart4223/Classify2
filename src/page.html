@@ -34,9 +34,23 @@
   .cfg-xml { height: 300px; background: #f2f2f2; resize: vertical; }
   .cfg-log { height: 84px; margin-top: 8px; }
   .cfg-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .cfg-edit { background: #d8d8d8; border: 1px solid #999; padding: 8px; margin-bottom: 8px; }
+  .cfg-edit .ed-grid { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 6px; }
+  .cfg-edit .ed-wide { display: block; margin-bottom: 6px; }
+  .cfg-edit .ed-row { display: flex; gap: 6px; margin-bottom: 4px; }
+  .cfg-edit .ed-row select { flex: 1; min-width: 0; }
+  .cfg-edit .ed-tools { display: flex; gap: 8px; margin-top: 6px; }
   .cfg-summary { margin: 8px 0 0; min-height: 18px; }
   .cfg-help { display: none; white-space: pre-wrap; background: #f2f2f2; border: 1px solid #888; padding: 8px; margin-top: 8px;
               font: 12px ui-monospace, Menlo, monospace; max-height: 300px; overflow: auto; }
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.cmp th { text-align: left; background: #a9a9a9; color: #fff; padding: 3px 6px; font-weight: 600; }
+  table.cmp td { padding: 3px 6px; border-bottom: 1px solid #b5b5b5; }
+  table.cmp td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.cmp td.bar { position: relative; min-width: 130px; }
+  table.cmp td.bar .fill { position: absolute; left: 0; top: 2px; bottom: 2px; background: #8fbf8f; }
+  table.cmp td.bar span { position: relative; padding-left: 4px; font-variant-numeric: tabular-nums; }
+  table.cmp tr.best td { font-weight: 600; }
   body.has-console { padding-bottom: 250px; }
   #console { position: fixed; left: 0; right: 0; bottom: 0; z-index: 200000; background: #2f2f2f; color: #e8e8e8;
              border-top: 3px solid #7d7d7d; font: 12px ui-monospace, Menlo, monospace; }
@@ -78,6 +92,11 @@
   body.modern textarea { border: 1px solid var(--line); border-radius: 8px; }
   body.modern .plog, body.modern .cfg-log { background: #f3f5f9; }
   body.modern .cfg-xml, body.modern .cfg-help { background: #fafbfe; border-radius: 8px; border-color: var(--line); }
+  body.modern table.cmp th { background: #f7f8fc; color: var(--muted); border-bottom: 1px solid var(--line); }
+  body.modern table.cmp td { border-bottom: 1px solid #eef0f5; }
+  body.modern table.cmp td.bar .fill { background: #b9cbfa; border-radius: 4px; }
+  body.modern .cfg-edit { background: #f7f8fc; border: 1px solid var(--line); border-radius: 10px; }
+  body.modern .cfg-edit select { border: 1px solid var(--line); border-radius: 6px; padding: 3px; }
   body.modern #console { background: #171b26; border-top: 1px solid #2c3345; }
   body.modern .con-bar { background: #20263a; border-radius: 0; }
   body.modern .con-field { background: #0f121a; border-radius: 8px; }
@@ -96,7 +115,9 @@
     <button id="bClose" type="button">Close</button>
     <button id="bInit" type="button">Init</button>
     <button id="bRun" type="button">Run</button>
+    <button id="bBack" type="button" title="Go back one step in all windows">Back</button>
     <button id="bStep" type="button">Step</button>
+    <button id="bCompare" type="button" title="Show all algorithms side by side">Compare</button>
     <button id="bClearLog" type="button">Clear Log</button>
     <button id="bSaveLog" type="button" title="Save the logs of all windows as a text file">Save Log</button>
     <button id="bConsole" type="button">Console</button>
@@ -120,6 +141,8 @@
   <div class="cfg-bar">
     <button type="button" data-act="file">Load file...</button>
     <button type="button" data-act="load"><b>Load</b></button>
+    <button type="button" data-act="editor">Editor</button>
+    <button type="button" data-act="save" title="Save the configuration as a file">Save XML...</button>
     <button type="button" data-act="help">Help</button>
     <input class="cfg-file" type="file" hidden>
   </div>

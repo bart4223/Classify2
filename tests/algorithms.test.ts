@@ -169,8 +169,37 @@ test("reset starts again from the start data", () => {
 });
 
 test("algorithm lookup", () => {
-  assert.equal(ALGORITHMS.length, 8);
+  assert.equal(ALGORITHMS.length, 13);
   assert.equal(findAlgorithm("Nope"), undefined);
   assert.throws(() => getAlgorithm("Nope"), /Unknown sort algorithm "Nope"/);
   for (const a of ALGORITHMS) assert.equal(getAlgorithm(a.name), a);
+});
+
+test("the new algorithms: step counts that show their character", () => {
+  const input = new ElementGenerator(40, 300, seeded(21)).fill("Scenario3");
+  const steps = (name: string) => runAll(name, input).run.counts;
+  // radix sort never compares, it writes only
+  assert.equal(steps("RadixSortAlgorithm").comparisons, 0);
+  assert.equal(steps("RadixSortAlgorithm").swaps, 0);
+  assert.ok(steps("RadixSortAlgorithm").writes > 0);
+  // the n log n sorts beat the quadratic ones on random data
+  for (const fast of ["HeapSortAlgorithm", "ShellSortAlgorithm"]) {
+    assert.ok(steps(fast).steps < steps("BubbleSortAlgorithm").steps, fast);
+    assert.ok(steps(fast).steps < steps("GnomeSortAlgorithm").steps, fast);
+  }
+  // cocktail needs no more comparisons than... a full bubble sort
+  assert.ok(steps("CocktailSortAlgorithm").comparisons <= steps("BubbleSortAlgorithm").comparisons);
+});
+
+test("gnome, cocktail, shell and heap sort sorted input with few steps", () => {
+  const sortedInput = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  assert.equal(runAll("GnomeSortAlgorithm", sortedInput).run.counts.steps, 9);
+  assert.equal(runAll("CocktailSortAlgorithm", sortedInput).run.counts.swaps, 0);
+  assert.equal(runAll("ShellSortAlgorithm", sortedInput).run.counts.swaps, 0);
+  assert.equal(runAll("RadixSortAlgorithm", [1, 2, 3, 4, 5, 6, 7, 8, 9]).run.counts.steps, 0);
+});
+
+test("radix sort handles zero and numbers of different length", () => {
+  const { run } = runAll("RadixSortAlgorithm", [305, 0, 7, 1000, 42, 42, 999]);
+  assert.deepEqual([...run.elements], [0, 7, 42, 42, 305, 999, 1000]);
 });

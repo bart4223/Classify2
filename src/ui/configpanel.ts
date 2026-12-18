@@ -1,6 +1,7 @@
-import { configHelp, parseConfig, tickMilliseconds } from "../core/index.ts";
+import { configHelp, configToXml, parseConfig, tickMilliseconds } from "../core/index.ts";
 import type { ClassifyConfig } from "../core/index.ts";
 import { SAMPLES } from "../samples.ts";
+import { ConfigEditor } from "./configeditor.ts";
 import { Panel } from "./panel.ts";
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
@@ -11,11 +12,14 @@ export class ConfigPanel {
   readonly panel: Panel;
   /** Called after a configuration was read successfully. */
   onLoaded: (config: ClassifyConfig, hadWarnings: boolean) => void = () => {};
+  /** Called when a valid configuration should be saved as a file. */
+  onSave: (xml: string, config: ClassifyConfig) => void = () => {};
   /** Text of the last configuration that loaded without errors ("" before). */
   loadedXml = "";
   private readonly xml: HTMLTextAreaElement;
   private readonly logArea: HTMLTextAreaElement;
   private readonly summary: HTMLDivElement;
+  private readonly editor = new ConfigEditor();
 
   constructor(workspace: HTMLElement, template: HTMLTemplateElement) {
     this.panel = new Panel(workspace, { width: 640, title: "Classify-Configuration" });
@@ -28,6 +32,27 @@ export class ConfigPanel {
     this.xml = q<HTMLTextAreaElement>(".cfg-xml");
     this.logArea = q<HTMLTextAreaElement>(".cfg-log");
     this.summary = q<HTMLDivElement>(".cfg-summary");
+
+    // the editor sits between the buttons and the text
+    this.xml.before(this.editor.el);
+    const tools = document.createElement("div");
+    tools.className = "ed-tools";
+    for (const [act, label, tip] of [
+      ["fromtext", "From text", "Fill the form from the text below"],
+      ["totext", "To text", "Write the form as XML into the text below"],
+    ] as const) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.act = act;
+      b.textContent = label;
+      b.title = tip;
+      tools.append(b);
+    }
+    this.editor.el.append(tools);
+    q("[data-act=editor]").addEventListener("click", () => this.toggleEditor());
+    q("[data-act=save]").addEventListener("click", () => this.saveXml());
+    q("[data-act=totext]").addEventListener("click", () => this.formToText());
+    q("[data-act=fromtext]").addEventListener("click", () => this.textToForm());
 
     for (const s of SAMPLES) {
       const b = document.createElement("button");
@@ -59,6 +84,51 @@ export class ConfigPanel {
     });
 
     q("[data-act=load]").addEventListener("click", () => this.load());
+  }
+
+  get editorOpen(): boolean {
+    return !this.editor.el.hidden;
+  }
+
+  /** Opens or closes the editor. Opening fills the form from the text when the text is a valid configuration. */
+  toggleEditor(): void {
+    this.editor.el.hidden = !this.editor.el.hidden;
+    if (this.editorOpen && this.xml.value.trim() !== "") this.textToForm(true);
+    this.panel.show();
+  }
+
+  /** Writes the form as XML into the text area. */
+  formToText(): void {
+    this.xml.value = configToXml(this.editor.read());
+    this.log("Editor values written to the text...");
+  }
+
+  /** Fills the form from the text area. Returns whether the text was valid. */
+  textToForm(quiet = false): boolean {
+    const r = parseConfig(this.xml.value);
+    if (!r.ok) {
+      if (!quiet) {
+        for (const e of [...r.errors].reverse()) this.log(`Error: ${e}`);
+        this.log("The text has errors, the editor was not changed.");
+      }
+      return false;
+    }
+    this.editor.fill(r.config);
+    if (!quiet) this.log("Editor filled from the text...");
+    return true;
+  }
+
+  /** Saves the configuration as a file, after checking it like a load would. */
+  saveXml(): boolean {
+    if (this.editorOpen) this.formToText();
+    const r = parseConfig(this.xml.value);
+    if (!r.ok) {
+      for (const e of [...r.errors].reverse()) this.log(`Error: ${e}`);
+      this.log("Nothing saved: the configuration has errors.");
+      return false;
+    }
+    this.onSave(this.xml.value, r.config);
+    return true;
   }
 
   /** Puts a sample into the text area (not loaded yet). False when there is no such sample. */

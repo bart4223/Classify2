@@ -36,6 +36,11 @@ by Bart4223 before the next one starts.
   localStorage; broken data is ignored, numbers are clamped. Saving waits for a pause of 0.8 s and writes only changes
 - Cmd+Q and the About/Settings items come from Claude's own first menu of the Mac app; the Classify menu adds File/Run/Windows
   items and keeps the Edit menu (so copy and paste work)
+- Stepping back: the session counts ticks. Every window is at step min(ticks, its own total), so windows that finished earlier stay
+  where they are until the tick count gets down to their end. Start, progress and end lines of the log are written only once,
+  also when stepping back and forward again
+- New algorithms are named like the old ones (`HeapSortAlgorithm`, ...). Radix sort only writes (no compares, no swaps)
+- Saved files cannot have the extension `.xml` (allowlist of the file saving), so configurations are saved as `Name.xml.txt`
 - Phase 5 (extras) is definitely part of the project
 
 ## Phase 0 - Preparation
@@ -97,10 +102,13 @@ The menu and its keys only exist in the installed Mac app and still have to be t
 
 ## Phase 5 - Extras
 
-- [ ] Step back and forward (steps are recorded, so this is a replay position)
-- [ ] Comparison view with counters per algorithm (comparisons, swaps, time)
-- [ ] More algorithms (candidates: Heap, Shell, Cocktail, Gnome, Radix)
-- [ ] Edit the configuration inside the app and save it as XML
+- [x] Step back and forward (steps are recorded, so this is a replay position)
+- [x] Comparison view with counters per algorithm (comparisons, swaps, time)
+- [x] More algorithms: Heap, Shell, Cocktail, Gnome, Radix
+- [x] Edit the configuration inside the app (form) and save it as XML (`Name.xml.txt`)
+
+Milestone: all 13 algorithms side by side, stepping back and forth, comparison window, own configurations from the editor.
+(Done: 176 tests plus a browser check with a fake clock.)
 
 Further wishes between the phases are added here as they come up.
 

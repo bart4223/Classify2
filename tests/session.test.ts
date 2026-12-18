@@ -224,3 +224,83 @@ test("ticker: reset drops the remainder, bad intervals are refused", () => {
   assert.equal(t.due(20, 50), 0);
   assert.throws(() => t.due(10, 0), RangeError);
 });
+
+test("stepBack undoes one tick for every item and tick() goes forward again to the same state", () => {
+  const s = new Session(
+    config([["BubbleSortAlgorithm", "Scenario3"], ["QuickSortAlgorithm", "Scenario3"]], { count: 12 }),
+    { random: seeded(31), progressEvery: 0 },
+  );
+  const snap = () => s.items.map((i) => [[...i.run.elements], { ...i.run.counts }]);
+  assert.equal(s.canStepBack, false);
+  assert.equal(s.stepBack(), 0);
+  for (let k = 0; k < 7; k++) s.tick();
+  const at7 = snap();
+  for (let k = 0; k < 3; k++) s.tick();
+  const at10 = snap();
+  assert.equal(s.ticks, 10);
+  assert.equal(s.stepBack(), 2);
+  assert.equal(s.stepBack(), 2);
+  assert.equal(s.stepBack(), 2);
+  assert.equal(s.ticks, 7);
+  assert.deepEqual(snap(), at7);
+  for (let k = 0; k < 3; k++) s.tick();
+  assert.deepEqual(snap(), at10);
+  // all the way back
+  while (s.canStepBack) s.stepBack();
+  assert.equal(s.ticks, 0);
+  for (const it of s.items) {
+    assert.equal(it.run.counts.steps, 0);
+    assert.equal(it.lastStep, undefined);
+  }
+});
+
+test("items that finished earlier stay finished while the others step back, until the tick count reaches their end", () => {
+  const s = new Session(
+    config([["QuickSortAlgorithm", "Scenario1"], ["SlowSortAlgorithm", "Scenario1"]], { count: 10 }),
+    { random: seeded(32), progressEvery: 0 },
+  );
+  while (!s.allFinished) s.tick();
+  const quickTotal = s.items[0].run.counts.steps;
+  const slowTotal = s.items[1].run.counts.steps;
+  assert.ok(quickTotal < slowTotal);
+  assert.equal(s.ticks, slowTotal);
+  s.stepBack();
+  assert.equal(s.items[0].run.counts.steps, quickTotal, "quick sort has not moved");
+  assert.equal(s.items[1].run.counts.steps, slowTotal - 1);
+  while (s.ticks > quickTotal) s.stepBack();
+  assert.equal(s.items[0].run.counts.steps, quickTotal);
+  s.stepBack();
+  assert.equal(s.items[0].run.counts.steps, quickTotal - 1);
+  assert.equal(s.items[1].run.counts.steps, quickTotal - 1);
+});
+
+test("stepping back and forward logs start and end only once and no progress line twice", () => {
+  const clock = fake();
+  const s = new Session(config([["BubbleSortAlgorithm", "Scenario1"]], { count: 20 }), {
+    random: seeded(33),
+    now: clock.now,
+    progressEvery: 10,
+  });
+  while (!s.allFinished) s.tick();
+  const lines = () => s.items[0].log.map((e) => e.text);
+  const before = lines();
+  for (let k = 0; k < 40; k++) s.stepBack();
+  while (!s.allFinished) s.tick();
+  assert.deepEqual(lines(), before);
+  assert.equal(before.filter((t) => t.startsWith("Start sort")).length, 1);
+  assert.equal(before.filter((t) => t.startsWith("End sort")).length, 1);
+});
+
+test("stepBack stops a running tick generator, init resets the tick count", () => {
+  const s = new Session(config([["BubbleSortAlgorithm", "Scenario1"]], { count: 10 }), { random: seeded(34) });
+  s.start();
+  s.tick();
+  s.tick();
+  assert.ok(s.running);
+  s.stepBack();
+  assert.ok(!s.running);
+  assert.equal(s.ticks, 1);
+  s.init();
+  assert.equal(s.ticks, 0);
+  assert.equal(s.canStepBack, false);
+});

@@ -11,18 +11,24 @@ export type AppActions = {
   /** Loads whatever the configuration window holds now. */
   loadConfig(): string;
   showConfig(): void;
+  /** Opens the configuration editor (form) in the configuration window. */
+  openEditor(): void;
+  /** Saves the configuration text (or the editor) as a file. */
+  saveConfig(): string;
   loaded(): boolean;
   /** Window titles, in order. */
   windowTitles(): string[];
   run(): string;
   stop(): string;
   step(count: number): string;
+  back(count: number): string;
   init(): string;
   setInterval(n: number): string;
   setTick(on: boolean): string;
   /** window: 1-based number, or undefined for all windows. */
   setMode(mode: "bar" | "point", window: number | undefined): string;
   clearLog(): string;
+  showCompare(): void;
   showAll(): void;
   closeAll(): void;
   setRestore(on: boolean): string;
@@ -78,6 +84,16 @@ export const COMMANDS: CommandTable<AppActions> = new CommandTable<AppActions>([
       return "Configuration window shown.";
     },
   },
+  {
+    name: "editor",
+    usage: "",
+    help: "Open the configuration editor.",
+    run: (a) => {
+      a.openEditor();
+      return "Configuration editor opened.";
+    },
+  },
+  { name: "saveconfig", usage: "", help: "Save the configuration as a file (Name.xml.txt).", run: (a) => a.saveConfig() },
   { name: "run", usage: "", help: "Start the tick generator.", run: (a) => (needLoaded(a), a.run()) },
   { name: "stop", usage: "", help: "Stop the tick generator.", run: (a) => (needLoaded(a), a.stop()) },
   {
@@ -86,6 +102,13 @@ export const COMMANDS: CommandTable<AppActions> = new CommandTable<AppActions>([
     help: `Advance all windows by one step, or by count steps (up to ${MAX_STEP_COUNT}).`,
     max: 1,
     run: (a, args) => (needLoaded(a), a.step(args[0] === undefined ? 1 : whole(args[0], "Count", 1, MAX_STEP_COUNT))),
+  },
+  {
+    name: "back",
+    usage: "[count]",
+    help: "Go back one step in all windows, or count steps. The steps are replayed again by step or run.",
+    max: 1,
+    run: (a, args) => (needLoaded(a), a.back(args[0] === undefined ? 1 : whole(args[0], "Count", 1, MAX_STEP_COUNT))),
   },
   { name: "init", usage: "", help: "Create new data and start over.", run: (a) => (needLoaded(a), a.init()) },
   {
@@ -123,6 +146,16 @@ export const COMMANDS: CommandTable<AppActions> = new CommandTable<AppActions>([
   { name: "windows", usage: "", help: "List the windows.", run: (a) => {
       needLoaded(a);
       return a.windowTitles().map((t, i) => `${i + 1}  ${t}`).join("\n");
+    },
+  },
+  {
+    name: "compare",
+    usage: "",
+    help: "Show all algorithms side by side with their counters.",
+    run: (a) => {
+      needLoaded(a);
+      a.showCompare();
+      return "Comparison shown.";
     },
   },
   { name: "status", usage: "", help: "Show state and counters.", run: (a) => a.status() },

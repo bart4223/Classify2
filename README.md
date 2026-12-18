@@ -15,6 +15,9 @@ also runs as a Mac app. The old XML sample files still load unchanged.
 - Step by step mode or tick generator mode (interval = value x 10 ms)
 - Several start-data scenarios, including "common" ones so all windows sort identical data
 - Loads the old XML configuration files (`SAMPLE01` to `SAMPLE04` are the test fixtures)
+- **Back** goes one step back in all windows (and **Step** forward again), the logs stay clean
+- **Compare** shows all algorithms side by side: steps with a bar, compares, swaps, writes, time and rank
+- An editor in the configuration window to build a configuration with a form and save it as a file
 - A small console with Tab completion and history (all commands are also on the buttons and in the Mac menu)
 - "Restore on start": the app comes back with the last configuration and settings
 - The logs of all windows can be saved as a text file
@@ -33,6 +36,11 @@ also runs as a Mac app. The old XML sample files still load unchanged.
 | `MergeSortAlgorithm` | Merge sort |
 | `QuickSortAlgorithm` | Quick sort (pivot in the middle) |
 | `SlowSortAlgorithm` | Slow sort, deliberately inefficient |
+| `HeapSortAlgorithm` | Heap sort (max-heap in the array) |
+| `ShellSortAlgorithm` | Shell sort (gaps 1, 4, 13, 40, ...) |
+| `CocktailSortAlgorithm` | Cocktail shaker sort, bubble sort in both directions |
+| `GnomeSortAlgorithm` | Gnome sort, swaps and steps back |
+| `RadixSortAlgorithm` | Radix sort (least significant digit first, base 10), only writes |
 
 ## Using it
 
@@ -41,8 +49,12 @@ also runs as a Mac app. The old XML sample files still load unchanged.
 3. Windows can be dragged by their title bar. **Close** and **Show** hide and show all of them.
 4. In every window: Bar or Point view, counters (steps, comparisons, swaps, writes) and its own log.
 5. Colours: orange = compared, red = swapped or written, blue = sorted.
-6. **Save Log** writes the logs of all windows into one text file.
-7. **Restore on start** (off by default) loads the last configuration, tick mode, interval and look again the next time.
+6. **Back** undoes one step in every window, **Step** replays it. **Compare** opens the comparison window.
+   The **Editor** in the configuration window builds a configuration with a form; **Save XML...** saves it.
+   Saving files does not allow the extension `.xml`, so the file is called `Name.xml.txt`: rename it to use it elsewhere
+   (loading a file has no filter and takes it as it is).
+7. **Save Log** writes the logs of all windows into one text file.
+8. **Restore on start** (off by default) loads the last configuration, tick mode, interval and look again the next time.
 
 ### Console
 
@@ -57,11 +69,15 @@ through the history, Esc closes it. Commands can be abbreviated as long as that 
 | `config` | Show the configuration window |
 | `run`, `stop` | Start or stop the tick generator |
 | `step [count]` | Advance all windows by one step, or by count steps |
+| `back [count]` | Go back one step in all windows, or count steps |
 | `init` | Create new data and start over |
 | `interval <n>` | Tick interval in units of 10 ms (1 to 1000) |
 | `tick on\|off` | Tick generator, or off for step by step |
 | `mode bar\|point [window]` | Paint bars or points, in all windows or in one |
 | `windows` | List the windows |
+| `compare` | Show the comparison window |
+| `editor` | Open the configuration editor |
+| `saveconfig` | Save the configuration as a file |
 | `status` | Show state and counters |
 | `clearlog` | Clear all logs |
 | `show`, `close` | Show or hide all windows |
@@ -72,7 +88,7 @@ through the history, Esc closes it. Commands can be abbreviated as long as that 
 ### Mac app
 
 Installed from Claude as an app, Classify gets a Dock icon and a menu (Classify, Run, Windows, Edit) with
-keyboard shortcuts, for example Cmd+R run/stop, Cmd+T step, Cmd+I init, Cmd+1 to Cmd+4 samples, Cmd+S save log,
+keyboard shortcuts, for example Cmd+R run/stop, Cmd+T step, Cmd+Shift+T back, Cmd+Shift+M compare, Cmd+I init, Cmd+1 to Cmd+4 samples, Cmd+S save log,
 Cmd+K console. Cmd+Q comes from Claude's own menu.
 
 ## Configuration

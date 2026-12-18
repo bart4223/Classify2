@@ -17,7 +17,9 @@ export function buildMenu(a: MenuActions, sampleIds: string[]): MenuItem[] {
       label: "Classify",
       submenu: [
         { label: "Config", accelerator: "CmdOrCtrl+E", click: cmd("config") },
+        { label: "Editor", accelerator: "CmdOrCtrl+Shift+E", click: cmd("editor") },
         { label: "Load", accelerator: "CmdOrCtrl+Return", click: cmd("load") },
+        { label: "Save Configuration...", accelerator: "CmdOrCtrl+Shift+S", click: cmd("saveconfig") },
         { label: "Samples", submenu: sampleIds.map((id, i) => ({ label: `Sample ${id}`, accelerator: `CmdOrCtrl+${i + 1}`, click: cmd(`sample ${id}`) })) },
         { type: "separator" },
         { label: "Save Log...", accelerator: "CmdOrCtrl+S", click: cmd("savelog") },
@@ -29,6 +31,7 @@ export function buildMenu(a: MenuActions, sampleIds: string[]): MenuItem[] {
       submenu: [
         { label: "Run / Stop", accelerator: "CmdOrCtrl+R", click: () => a.toggleRun() },
         { label: "Step", accelerator: "CmdOrCtrl+T", click: cmd("step") },
+        { label: "Back", accelerator: "CmdOrCtrl+Shift+T", click: cmd("back") },
         { label: "Init", accelerator: "CmdOrCtrl+I", click: cmd("init") },
         { label: "Clear Log", accelerator: "CmdOrCtrl+L", click: cmd("clearlog") },
       ],
@@ -36,6 +39,7 @@ export function buildMenu(a: MenuActions, sampleIds: string[]): MenuItem[] {
     {
       label: "Windows",
       submenu: [
+        { label: "Compare", accelerator: "CmdOrCtrl+Shift+M", click: cmd("compare") },
         { label: "Show", accelerator: "CmdOrCtrl+Shift+O", click: cmd("show") },
         { label: "Close", accelerator: "CmdOrCtrl+Shift+X", click: cmd("close") },
         { type: "separator" },

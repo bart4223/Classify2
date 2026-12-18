@@ -61,6 +61,11 @@ export class SortRun {
     this.counts_ = { comparisons: 0, swaps: 0, writes: 0, steps: 0 };
   }
 
+  /** The step that was applied last (what the display should highlight), or undefined at the start. */
+  lastApplied(): Step | undefined {
+    return this.pos > 0 ? this.history[this.pos - 1] : undefined;
+  }
+
   /** The step that next() would apply, without applying it. */
   peek(): Step | undefined {
     if (this.pos < this.history.length) return this.history[this.pos];

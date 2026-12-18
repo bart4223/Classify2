@@ -34,9 +34,23 @@
   .cfg-xml { height: 300px; background: #f2f2f2; resize: vertical; }
   .cfg-log { height: 84px; margin-top: 8px; }
   .cfg-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .cfg-edit { background: #d8d8d8; border: 1px solid #999; padding: 8px; margin-bottom: 8px; }
+  .cfg-edit .ed-grid { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 6px; }
+  .cfg-edit .ed-wide { display: block; margin-bottom: 6px; }
+  .cfg-edit .ed-row { display: flex; gap: 6px; margin-bottom: 4px; }
+  .cfg-edit .ed-row select { flex: 1; min-width: 0; }
+  .cfg-edit .ed-tools { display: flex; gap: 8px; margin-top: 6px; }
   .cfg-summary { margin: 8px 0 0; min-height: 18px; }
   .cfg-help { display: none; white-space: pre-wrap; background: #f2f2f2; border: 1px solid #888; padding: 8px; margin-top: 8px;
               font: 12px ui-monospace, Menlo, monospace; max-height: 300px; overflow: auto; }
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.cmp th { text-align: left; background: #a9a9a9; color: #fff; padding: 3px 6px; font-weight: 600; }
+  table.cmp td { padding: 3px 6px; border-bottom: 1px solid #b5b5b5; }
+  table.cmp td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.cmp td.bar { position: relative; min-width: 130px; }
+  table.cmp td.bar .fill { position: absolute; left: 0; top: 2px; bottom: 2px; background: #8fbf8f; }
+  table.cmp td.bar span { position: relative; padding-left: 4px; font-variant-numeric: tabular-nums; }
+  table.cmp tr.best td { font-weight: 600; }
   body.has-console { padding-bottom: 250px; }
   #console { position: fixed; left: 0; right: 0; bottom: 0; z-index: 200000; background: #2f2f2f; color: #e8e8e8;
              border-top: 3px solid #7d7d7d; font: 12px ui-monospace, Menlo, monospace; }
@@ -78,6 +92,11 @@
   body.modern textarea { border: 1px solid var(--line); border-radius: 8px; }
   body.modern .plog, body.modern .cfg-log { background: #f3f5f9; }
   body.modern .cfg-xml, body.modern .cfg-help { background: #fafbfe; border-radius: 8px; border-color: var(--line); }
+  body.modern table.cmp th { background: #f7f8fc; color: var(--muted); border-bottom: 1px solid var(--line); }
+  body.modern table.cmp td { border-bottom: 1px solid #eef0f5; }
+  body.modern table.cmp td.bar .fill { background: #b9cbfa; border-radius: 4px; }
+  body.modern .cfg-edit { background: #f7f8fc; border: 1px solid var(--line); border-radius: 10px; }
+  body.modern .cfg-edit select { border: 1px solid var(--line); border-radius: 6px; padding: 3px; }
   body.modern #console { background: #171b26; border-top: 1px solid #2c3345; }
   body.modern .con-bar { background: #20263a; border-radius: 0; }
   body.modern .con-field { background: #0f121a; border-radius: 8px; }
@@ -96,7 +115,9 @@
     <button id="bClose" type="button">Close</button>
     <button id="bInit" type="button">Init</button>
     <button id="bRun" type="button">Run</button>
+    <button id="bBack" type="button" title="Go back one step in all windows">Back</button>
     <button id="bStep" type="button">Step</button>
+    <button id="bCompare" type="button" title="Show all algorithms side by side">Compare</button>
     <button id="bClearLog" type="button">Clear Log</button>
     <button id="bSaveLog" type="button" title="Save the logs of all windows as a text file">Save Log</button>
     <button id="bConsole" type="button">Console</button>
@@ -120,6 +141,8 @@
   <div class="cfg-bar">
     <button type="button" data-act="file">Load file...</button>
     <button type="button" data-act="load"><b>Load</b></button>
+    <button type="button" data-act="editor">Editor</button>
+    <button type="button" data-act="save" title="Save the configuration as a file">Save XML...</button>
     <button type="button" data-act="help">Help</button>
     <input class="cfg-file" type="file" hidden>
   </div>
@@ -267,6 +290,96 @@
     }
     yield* sort(0, a.length - 1);
   }
+  function* heap(a) {
+    function* siftDown(start, end) {
+      let root = start;
+      while (2 * root + 1 <= end) {
+        let child = 2 * root + 1;
+        if (child + 1 <= end) {
+          yield cmp(child, child + 1);
+          if (a[child] < a[child + 1]) child++;
+        }
+        yield cmp(root, child);
+        if (a[root] < a[child]) {
+          yield swap(a, root, child);
+          root = child;
+        } else {
+          return;
+        }
+      }
+    }
+    const n = a.length;
+    for (let start = n - 2 >> 1; start >= 0; start--) yield* siftDown(start, n - 1);
+    for (let end = n - 1; end > 0; end--) {
+      yield swap(a, 0, end);
+      yield* siftDown(0, end - 1);
+    }
+  }
+  function* shell(a) {
+    let gap = 1;
+    while (gap * 3 + 1 < a.length) gap = gap * 3 + 1;
+    for (; gap >= 1; gap = (gap - 1) / 3) {
+      for (let i = gap; i < a.length; i++) {
+        for (let j = i; j >= gap; j -= gap) {
+          yield cmp(j - gap, j);
+          if (!(a[j - gap] > a[j])) break;
+          yield swap(a, j - gap, j);
+        }
+      }
+    }
+  }
+  function* cocktail(a) {
+    let lo = 0;
+    let hi = a.length - 1;
+    while (lo < hi) {
+      let last2 = lo;
+      for (let i = lo; i < hi; i++) {
+        yield cmp(i, i + 1);
+        if (a[i] > a[i + 1]) {
+          yield swap(a, i, i + 1);
+          last2 = i;
+        }
+      }
+      hi = last2;
+      last2 = hi;
+      for (let i = hi; i > lo; i--) {
+        yield cmp(i - 1, i);
+        if (a[i - 1] > a[i]) {
+          yield swap(a, i - 1, i);
+          last2 = i;
+        }
+      }
+      lo = last2;
+    }
+  }
+  function* gnome(a) {
+    let pos = 1;
+    while (pos < a.length) {
+      yield cmp(pos - 1, pos);
+      if (!(a[pos - 1] > a[pos])) {
+        pos++;
+      } else {
+        yield swap(a, pos - 1, pos);
+        if (pos > 1) pos--;
+        else pos++;
+      }
+    }
+  }
+  function* radix(a) {
+    let max = 0;
+    for (const v of a) max = Math.max(max, v);
+    for (let exp = 1; Math.floor(max / exp) > 0; exp *= 10) {
+      const buckets = Array.from({ length: 10 }, () => []);
+      for (const v of a) buckets[Math.floor(v / exp) % 10].push(v);
+      let k = 0;
+      for (const b of buckets) {
+        for (const v of b) {
+          if (a[k] !== v) yield put(a, k, v);
+          k++;
+        }
+      }
+    }
+  }
   var ALGORITHMS = [
     { name: "BubbleSortAlgorithm", title: "BubbleSort-Algorithm", description: "Classic bubble sort", run: bubble },
     {
@@ -285,7 +398,12 @@
     { name: "SelectSortAlgorithm", title: "SelectSort-Algorithm", description: "Selection sort", run: selection },
     { name: "MergeSortAlgorithm", title: "MergeSort-Algorithm", description: "Merge sort", run: merge },
     { name: "QuickSortAlgorithm", title: "QuickSort-Algorithm", description: "Quick sort (pivot in the middle)", run: quick },
-    { name: "SlowSortAlgorithm", title: "SlowSort-Algorithm", description: "Slow sort, deliberately inefficient", run: slow }
+    { name: "SlowSortAlgorithm", title: "SlowSort-Algorithm", description: "Slow sort, deliberately inefficient", run: slow },
+    { name: "HeapSortAlgorithm", title: "HeapSort-Algorithm", description: "Heap sort (max-heap in the array)", run: heap },
+    { name: "ShellSortAlgorithm", title: "ShellSort-Algorithm", description: "Shell sort (gaps 1, 4, 13, 40, ...)", run: shell },
+    { name: "CocktailSortAlgorithm", title: "CocktailSort-Algorithm", description: "Cocktail shaker sort, bubble sort in both directions", run: cocktail },
+    { name: "GnomeSortAlgorithm", title: "GnomeSort-Algorithm", description: "Gnome sort, swaps and steps back", run: gnome },
+    { name: "RadixSortAlgorithm", title: "RadixSort-Algorithm", description: "Radix sort (least significant digit first, base 10), only writes", run: radix }
   ];
   function findAlgorithm(name) {
     return ALGORITHMS.find((x) => x.name === name);
@@ -436,6 +554,10 @@
       this.history = [];
       this.pos = 0;
       this.counts_ = { comparisons: 0, swaps: 0, writes: 0, steps: 0 };
+    }
+    /** The step that was applied last (what the display should highlight), or undefined at the start. */
+    lastApplied() {
+      return this.pos > 0 ? this.history[this.pos - 1] : void 0;
     }
     /** The step that next() would apply, without applying it. */
     peek() {
@@ -819,7 +941,10 @@ Load a sample and customize your Classify adventure.`;
     /** Counts up whenever the data or the counters change, so a display knows when to redraw. */
     revision = 0;
     startedAt = null;
+    /** Set when the end was logged. Stays set while stepping back, so the end is logged only once. */
     finishedAt = null;
+    /** The most steps this item ever reached since the last init: progress lines are logged only beyond it. */
+    highWater = 0;
     constructor(index, algorithm, scenario, title, data) {
       this.index = index;
       this.algorithm = algorithm;
@@ -836,6 +961,8 @@ Load a sample and customize your Classify adventure.`;
     items;
     /** Counts up when running, mode or interval change. */
     revision = 0;
+    /** Number of ticks done since init. Every item is at step min(ticks, its own total). */
+    ticks = 0;
     generator;
     now;
     progressEvery;
@@ -899,12 +1026,14 @@ Load a sample and customize your Classify adventure.`;
     /** Stops, creates new common data and gives every item fresh start data. Logs are kept. */
     init() {
       this.running_ = false;
+      this.ticks = 0;
       this.generator.newCommonData();
       for (const item of this.items) {
         item.run = new SortRun(item.algorithm, this.generator.fill(item.scenario));
         item.lastStep = void 0;
         item.startedAt = null;
         item.finishedAt = null;
+        item.highWater = 0;
         item.revision++;
         if (item.finished) {
           this.logStart(item);
@@ -942,14 +1071,44 @@ Load a sample and customize your Classify adventure.`;
         item.revision++;
         advanced++;
         const steps = item.run.counts.steps;
-        if (this.progressEvery > 0 && steps % this.progressEvery === 0) this.log(item, `Steps so far: ${steps}...`);
-        if (item.finished) this.logEnd(item);
+        if (steps > item.highWater) {
+          item.highWater = steps;
+          if (this.progressEvery > 0 && steps % this.progressEvery === 0) this.log(item, `Steps so far: ${steps}...`);
+        }
+        if (item.finished && item.finishedAt === null) this.logEnd(item);
       }
+      if (advanced > 0) this.ticks++;
       if (this.running_ && this.allFinished) {
         this.running_ = false;
         this.revision++;
       }
       return advanced;
+    }
+    /** True when at least one item can still go back one step. */
+    get canStepBack() {
+      return this.ticks > 0 && this.items.some((i) => i.run.canGoBack);
+    }
+    /**
+     * Goes back one tick: every item that is further than the new tick count undoes one step.
+     * Items that finished earlier stay where they are until the tick count gets down to their end.
+     * Returns how many items moved. Stops a running tick generator.
+     */
+    stepBack() {
+      this.stop();
+      if (this.ticks === 0) return 0;
+      const target = this.ticks - 1;
+      let moved = 0;
+      for (const item of this.items) {
+        if (item.run.counts.steps > target && item.run.canGoBack) {
+          item.run.back();
+          item.lastStep = item.run.lastApplied();
+          item.revision++;
+          moved++;
+        }
+      }
+      this.ticks = target;
+      this.revision++;
+      return moved;
     }
     clearLog() {
       for (const item of this.items) {
@@ -1160,6 +1319,16 @@ Load a sample and customize your Classify adventure.`;
         return "Configuration window shown.";
       }
     },
+    {
+      name: "editor",
+      usage: "",
+      help: "Open the configuration editor.",
+      run: (a) => {
+        a.openEditor();
+        return "Configuration editor opened.";
+      }
+    },
+    { name: "saveconfig", usage: "", help: "Save the configuration as a file (Name.xml.txt).", run: (a) => a.saveConfig() },
     { name: "run", usage: "", help: "Start the tick generator.", run: (a) => (needLoaded(a), a.run()) },
     { name: "stop", usage: "", help: "Stop the tick generator.", run: (a) => (needLoaded(a), a.stop()) },
     {
@@ -1168,6 +1337,13 @@ Load a sample and customize your Classify adventure.`;
       help: `Advance all windows by one step, or by count steps (up to ${MAX_STEP_COUNT}).`,
       max: 1,
       run: (a, args) => (needLoaded(a), a.step(args[0] === void 0 ? 1 : whole(args[0], "Count", 1, MAX_STEP_COUNT)))
+    },
+    {
+      name: "back",
+      usage: "[count]",
+      help: "Go back one step in all windows, or count steps. The steps are replayed again by step or run.",
+      max: 1,
+      run: (a, args) => (needLoaded(a), a.back(args[0] === void 0 ? 1 : whole(args[0], "Count", 1, MAX_STEP_COUNT)))
     },
     { name: "init", usage: "", help: "Create new data and start over.", run: (a) => (needLoaded(a), a.init()) },
     {
@@ -1208,6 +1384,16 @@ Load a sample and customize your Classify adventure.`;
       run: (a) => {
         needLoaded(a);
         return a.windowTitles().map((t, i) => `${i + 1}  ${t}`).join("\n");
+      }
+    },
+    {
+      name: "compare",
+      usage: "",
+      help: "Show all algorithms side by side with their counters.",
+      run: (a) => {
+        needLoaded(a);
+        a.showCompare();
+        return "Comparison shown.";
       }
     },
     { name: "status", usage: "", help: "Show state and counters.", run: (a) => a.status() },
@@ -1337,6 +1523,66 @@ Load a sample and customize your Classify adventure.`;
     return `Classify-log-${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}.txt`;
   }
 
+  // src/core/compare.ts
+  function compareRows(session2) {
+    const items = session2.items;
+    const maxSteps = Math.max(1, ...items.map((i) => i.run.counts.steps));
+    const finishedSteps = items.filter((i) => i.finished).map((i) => i.run.counts.steps);
+    return items.map((item) => {
+      const c = item.run.counts;
+      const finished = item.finished;
+      const state = finished ? "finished" : c.steps === 0 ? "ready" : session2.running ? "running" : "paused";
+      const rank = finished ? 1 + finishedSteps.filter((s) => s < c.steps).length : null;
+      const seconds = finished && item.startedAt !== null && item.finishedAt !== null ? (item.finishedAt - item.startedAt) / 1e3 : null;
+      return {
+        title: item.title,
+        scenario: item.scenario,
+        state,
+        steps: c.steps,
+        comparisons: c.comparisons,
+        swaps: c.swaps,
+        writes: c.writes,
+        seconds,
+        rank,
+        share: c.steps / maxSteps
+      };
+    });
+  }
+
+  // src/core/configxml.ts
+  var escapeXml = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]);
+  function configToXml(c) {
+    const lines = [
+      '<?xml version="1.0"?>',
+      "<ClassifyManager>",
+      `    <Name>${escapeXml(c.name)}</Name>`,
+      `    <Description>${escapeXml(c.description)}</Description>`,
+      "    <ElementGenerator>",
+      `        <Count>${c.count}</Count>`,
+      `        <MaxValue>${c.maxValue}</MaxValue>`,
+      "    </ElementGenerator>",
+      "    <TickGenerator>",
+      `        <Enabled>${c.tickGenerator.enabled ? "true" : "false"}</Enabled>`,
+      `        <Interval>${c.tickGenerator.interval}</Interval>`,
+      "    </TickGenerator>",
+      "    <Items>"
+    ];
+    for (const it of c.items) {
+      lines.push(
+        "        <Item>",
+        `            <SortAlgorithm>${escapeXml(it.algorithm)}</SortAlgorithm>`,
+        `            <Scenario>${escapeXml(it.scenario)}</Scenario>`,
+        "        </Item>"
+      );
+    }
+    lines.push("    </Items>", "</ClassifyManager>", "");
+    return lines.join("\n");
+  }
+  function configFileName(c) {
+    const base = (c.name || c.description || "Classify").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+    return `${base || "Classify"}.xml.txt`;
+  }
+
   // samples/sample01.xml
   var sample01_default = '<?xml version="1.0"?>\n<ClassifyManager>\n    <Name>SAMPLE01</Name>\n    <Description>Sample 01</Description>\n    <ElementGenerator>\n         <Count>30</Count>\n         <MaxValue>100</MaxValue>\n    </ElementGenerator>\n    <TickGenerator>\n        <Enabled>true</Enabled>\n        <Interval>5</Interval>\n    </TickGenerator>\n    <Items>\n        <Item>\n            <SortAlgorithm>BubbleSortAlgorithm</SortAlgorithm>\n            <Scenario>Scenario4</Scenario>\n        </Item>\n    </Items>\n</ClassifyManager>\n';
 
@@ -1399,7 +1645,9 @@ Load a sample and customize your Classify adventure.`;
         label: "Classify",
         submenu: [
           { label: "Config", accelerator: "CmdOrCtrl+E", click: cmd("config") },
+          { label: "Editor", accelerator: "CmdOrCtrl+Shift+E", click: cmd("editor") },
           { label: "Load", accelerator: "CmdOrCtrl+Return", click: cmd("load") },
+          { label: "Save Configuration...", accelerator: "CmdOrCtrl+Shift+S", click: cmd("saveconfig") },
           { label: "Samples", submenu: sampleIds.map((id, i) => ({ label: `Sample ${id}`, accelerator: `CmdOrCtrl+${i + 1}`, click: cmd(`sample ${id}`) })) },
           { type: "separator" },
           { label: "Save Log...", accelerator: "CmdOrCtrl+S", click: cmd("savelog") },
@@ -1411,6 +1659,7 @@ Load a sample and customize your Classify adventure.`;
         submenu: [
           { label: "Run / Stop", accelerator: "CmdOrCtrl+R", click: () => a.toggleRun() },
           { label: "Step", accelerator: "CmdOrCtrl+T", click: cmd("step") },
+          { label: "Back", accelerator: "CmdOrCtrl+Shift+T", click: cmd("back") },
           { label: "Init", accelerator: "CmdOrCtrl+I", click: cmd("init") },
           { label: "Clear Log", accelerator: "CmdOrCtrl+L", click: cmd("clearlog") }
         ]
@@ -1418,6 +1667,7 @@ Load a sample and customize your Classify adventure.`;
       {
         label: "Windows",
         submenu: [
+          { label: "Compare", accelerator: "CmdOrCtrl+Shift+M", click: cmd("compare") },
           { label: "Show", accelerator: "CmdOrCtrl+Shift+O", click: cmd("show") },
           { label: "Close", accelerator: "CmdOrCtrl+Shift+X", click: cmd("close") },
           { type: "separator" },
@@ -1561,6 +1811,179 @@ Load a sample and customize your Classify adventure.`;
     }
   };
 
+  // src/ui/comparepanel.ts
+  var HEAD = ["#", "Window", "State", "Steps", "Compares", "Swaps", "Writes", "Time"];
+  var ComparePanel = class {
+    panel;
+    table;
+    seen = "";
+    seenSession = null;
+    constructor(workspace2) {
+      this.panel = new Panel(workspace2, { width: 660, title: "Classify-Comparison", subtitle: "fewer steps = better" });
+      this.table = document.createElement("table");
+      this.table.className = "cmp";
+      this.panel.body.append(this.table);
+      this.panel.moveTo(36, 56);
+      this.panel.hide();
+    }
+    /** Redraws when something changed since the last call. */
+    render(session2) {
+      const sig = `${session2.items.length}/${session2.ticks}/${session2.running}/${session2.items.reduce((a, i) => a + i.revision, 0)}`;
+      if (sig === this.seen && session2 === this.seenSession) return;
+      this.seen = sig;
+      this.seenSession = session2;
+      const rows = compareRows(session2);
+      const t = this.table;
+      t.replaceChildren();
+      const head = t.createTHead().insertRow();
+      for (const h of HEAD) {
+        const th = document.createElement("th");
+        th.textContent = h;
+        head.append(th);
+      }
+      const body = t.createTBody();
+      for (const r of rows) {
+        const tr = body.insertRow();
+        if (r.rank === 1) tr.className = "best";
+        const cell = (text, cls = "") => {
+          const td = tr.insertCell();
+          td.textContent = text;
+          if (cls) td.className = cls;
+          return td;
+        };
+        cell(r.rank === null ? "-" : String(r.rank), "num");
+        const w = cell(r.title);
+        w.title = r.scenario;
+        cell(r.state);
+        const steps = tr.insertCell();
+        steps.className = "bar";
+        const fill = document.createElement("div");
+        fill.className = "fill";
+        fill.style.width = `${Math.round(r.share * 100)}%`;
+        const label = document.createElement("span");
+        label.textContent = String(r.steps);
+        steps.append(fill, label);
+        cell(String(r.comparisons), "num");
+        cell(String(r.swaps), "num");
+        cell(String(r.writes), "num");
+        cell(r.seconds === null ? "-" : `${r.seconds.toFixed(1)} s`, "num");
+      }
+    }
+  };
+
+  // src/ui/configeditor.ts
+  var ConfigEditor = class _ConfigEditor {
+    el;
+    name = this.input("text");
+    description = this.input("text");
+    count = this.input("number");
+    maxValue = this.input("number");
+    tick = this.input("checkbox");
+    interval = this.input("number");
+    rows = document.createElement("div");
+    constructor() {
+      this.el = document.createElement("div");
+      this.el.className = "cfg-edit";
+      this.el.hidden = true;
+      this.description.style.width = "100%";
+      const grid = document.createElement("div");
+      grid.className = "ed-grid";
+      const field = (label, control) => {
+        const l = document.createElement("label");
+        l.append(`${label} `, control);
+        grid.append(l);
+      };
+      field("Name", this.name);
+      field("Count", this.count);
+      field("Max value", this.maxValue);
+      field("Interval (x 10 ms)", this.interval);
+      field("Tick generator", this.tick);
+      const desc = document.createElement("label");
+      desc.className = "ed-wide";
+      desc.append("Description ", this.description);
+      this.rows.className = "ed-rows";
+      const add = document.createElement("button");
+      add.type = "button";
+      add.textContent = "Add window";
+      add.addEventListener("click", () => this.addRow("BubbleSortAlgorithm", "Scenario3"));
+      this.el.append(grid, desc, this.rows, add);
+      this.fill(_ConfigEditor.defaults());
+    }
+    static defaults() {
+      return {
+        name: "MyConfig",
+        description: "My configuration",
+        count: 30,
+        maxValue: 100,
+        tickGenerator: { enabled: true, interval: DEFAULT_TICK_INTERVAL },
+        items: [
+          { algorithm: "BubbleSortAlgorithm", scenario: "Scenario3" },
+          { algorithm: "QuickSortAlgorithm", scenario: "Scenario3" }
+        ]
+      };
+    }
+    fill(c) {
+      this.name.value = c.name;
+      this.description.value = c.description;
+      this.count.value = String(c.count);
+      this.maxValue.value = String(c.maxValue);
+      this.tick.checked = c.tickGenerator.enabled;
+      this.interval.value = String(c.tickGenerator.interval);
+      this.rows.replaceChildren();
+      for (const it of c.items) this.addRow(it.algorithm, it.scenario);
+    }
+    /** The values of the form. Numbers that are not numbers stay NaN, so the reader reports them with a line number. */
+    read() {
+      const items = [];
+      for (const row of Array.from(this.rows.children)) {
+        const [alg, scen] = Array.from(row.querySelectorAll("select"));
+        items.push({ algorithm: alg.value, scenario: scen.value });
+      }
+      const num = (el) => el.value.trim() === "" ? Number.NaN : Number(el.value);
+      return {
+        name: this.name.value,
+        description: this.description.value,
+        count: num(this.count),
+        maxValue: num(this.maxValue),
+        tickGenerator: { enabled: this.tick.checked, interval: num(this.interval) },
+        items
+      };
+    }
+    input(type) {
+      const i = document.createElement("input");
+      i.type = type;
+      if (type === "number") i.style.width = "70px";
+      return i;
+    }
+    addRow(algorithm, scenario) {
+      const row = document.createElement("div");
+      row.className = "ed-row";
+      const alg = document.createElement("select");
+      for (const a of ALGORITHMS) {
+        const o = document.createElement("option");
+        o.value = a.name;
+        o.textContent = a.title;
+        o.title = a.description;
+        alg.append(o);
+      }
+      alg.value = algorithm;
+      const scen = document.createElement("select");
+      for (const s of SCENARIOS) {
+        const o = document.createElement("option");
+        o.value = s;
+        o.textContent = `${s} - ${SCENARIO_DESCRIPTIONS[s]}`;
+        scen.append(o);
+      }
+      scen.value = scenario;
+      const del = document.createElement("button");
+      del.type = "button";
+      del.textContent = "Remove";
+      del.addEventListener("click", () => row.remove());
+      row.append(alg, scen, del);
+      this.rows.append(row);
+    }
+  };
+
   // src/ui/configpanel.ts
   var esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   var pad22 = (n) => String(n).padStart(2, "0");
@@ -1569,11 +1992,15 @@ Load a sample and customize your Classify adventure.`;
     /** Called after a configuration was read successfully. */
     onLoaded = () => {
     };
+    /** Called when a valid configuration should be saved as a file. */
+    onSave = () => {
+    };
     /** Text of the last configuration that loaded without errors ("" before). */
     loadedXml = "";
     xml;
     logArea;
     summary;
+    editor = new ConfigEditor();
     constructor(workspace2, template) {
       this.panel = new Panel(workspace2, { width: 640, title: "Classify-Configuration" });
       this.panel.body.append(template.content.cloneNode(true));
@@ -1585,6 +2012,25 @@ Load a sample and customize your Classify adventure.`;
       this.xml = q(".cfg-xml");
       this.logArea = q(".cfg-log");
       this.summary = q(".cfg-summary");
+      this.xml.before(this.editor.el);
+      const tools = document.createElement("div");
+      tools.className = "ed-tools";
+      for (const [act, label, tip] of [
+        ["fromtext", "From text", "Fill the form from the text below"],
+        ["totext", "To text", "Write the form as XML into the text below"]
+      ]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.act = act;
+        b.textContent = label;
+        b.title = tip;
+        tools.append(b);
+      }
+      this.editor.el.append(tools);
+      q("[data-act=editor]").addEventListener("click", () => this.toggleEditor());
+      q("[data-act=save]").addEventListener("click", () => this.saveXml());
+      q("[data-act=totext]").addEventListener("click", () => this.formToText());
+      q("[data-act=fromtext]").addEventListener("click", () => this.textToForm());
       for (const s of SAMPLES) {
         const b = document.createElement("button");
         b.type = "button";
@@ -1611,6 +2057,46 @@ Load a sample and customize your Classify adventure.`;
         }
       });
       q("[data-act=load]").addEventListener("click", () => this.load());
+    }
+    get editorOpen() {
+      return !this.editor.el.hidden;
+    }
+    /** Opens or closes the editor. Opening fills the form from the text when the text is a valid configuration. */
+    toggleEditor() {
+      this.editor.el.hidden = !this.editor.el.hidden;
+      if (this.editorOpen && this.xml.value.trim() !== "") this.textToForm(true);
+      this.panel.show();
+    }
+    /** Writes the form as XML into the text area. */
+    formToText() {
+      this.xml.value = configToXml(this.editor.read());
+      this.log("Editor values written to the text...");
+    }
+    /** Fills the form from the text area. Returns whether the text was valid. */
+    textToForm(quiet = false) {
+      const r = parseConfig(this.xml.value);
+      if (!r.ok) {
+        if (!quiet) {
+          for (const e of [...r.errors].reverse()) this.log(`Error: ${e}`);
+          this.log("The text has errors, the editor was not changed.");
+        }
+        return false;
+      }
+      this.editor.fill(r.config);
+      if (!quiet) this.log("Editor filled from the text...");
+      return true;
+    }
+    /** Saves the configuration as a file, after checking it like a load would. */
+    saveXml() {
+      if (this.editorOpen) this.formToText();
+      const r = parseConfig(this.xml.value);
+      if (!r.ok) {
+        for (const e of [...r.errors].reverse()) this.log(`Error: ${e}`);
+        this.log("Nothing saved: the configuration has errors.");
+        return false;
+      }
+      this.onSave(this.xml.value, r.config);
+      return true;
     }
     /** Puts a sample into the text area (not loaded yet). False when there is no such sample. */
     submitSample(id) {
@@ -2032,6 +2518,7 @@ ${this.logArea.value}` : "");
   var message = $("message");
   var bRun = $("bRun");
   var bStep = $("bStep");
+  var bBack = $("bBack");
   var bSaveLog = $("bSaveLog");
   var cTick = $("cTick");
   var cRestore = $("cRestore");
@@ -2039,6 +2526,7 @@ ${this.logArea.value}` : "");
   var iInterval = $("iInterval");
   var config = new ConfigPanel(workspace, $("tplConfig"));
   config.panel.moveTo(0, 0);
+  var compare = new ComparePanel(workspace);
   var session = null;
   var panels = [];
   var ticker = new Ticker();
@@ -2077,10 +2565,11 @@ ${this.logArea.value}` : "");
     const loaded = session !== null;
     const running = session?.running ?? false;
     const tickMode = session?.tickEnabled ?? true;
-    for (const id of ["bShow", "bClose", "bInit", "bClearLog"]) $(id).disabled = !loaded;
+    for (const id of ["bShow", "bClose", "bInit", "bClearLog", "bCompare"]) $(id).disabled = !loaded;
     bRun.disabled = !loaded || !tickMode;
     bRun.textContent = running ? "Stop" : "Run";
     bStep.disabled = !loaded || running;
+    bBack.disabled = !loaded || running || !(session?.canStepBack ?? false);
     bSaveLog.disabled = !loaded || downloads === null;
     bSaveLog.title = downloads === null ? "Saving files is not available in this view" : "Save the logs of all windows as a text file";
     cTick.disabled = !loaded;
@@ -2137,6 +2626,17 @@ ${this.logArea.value}` : "");
     if (s.allFinished) return "All sorts are finished.";
     return done === 1 ? "One step." : `${done} steps.`;
   }
+  function doBack(count) {
+    const s = need();
+    if (s.running) throw new Error("It is running. Stop it first.");
+    let done = 0;
+    while (done < count && s.canStepBack) {
+      s.stepBack();
+      done++;
+    }
+    if (done === 0) return "Already at the start.";
+    return s.canStepBack ? done === 1 ? "One step back." : `${done} steps back.` : "Back at the start.";
+  }
   function doInit() {
     const s = need();
     s.init();
@@ -2165,20 +2665,30 @@ ${this.logArea.value}` : "");
     scheduleSave();
     return modern ? "Modern look." : "Classic look.";
   }
-  function doSaveLog() {
-    const s = need();
+  function saveText(filename, data, doneText) {
     if (!downloads) throw new Error("Saving files is not available in this view.");
-    const now = Date.now();
-    const name = logFileName(now);
-    const text = logText(s, s.config.description || s.config.name || "(unnamed)", now);
-    downloads.save({ filename: name, data: text }).then(
-      () => report(`Log saved as ${name}.`, true),
+    downloads.save({ filename, data }).then(
+      () => report(doneText, true),
       (e) => {
         const code = e?.code;
-        report(code === "declined" ? "Saving cancelled." : `Could not save the log: ${e?.message ?? String(e)}`, code === "declined");
+        report(code === "declined" ? "Saving cancelled." : `Could not save ${filename}: ${e?.message ?? String(e)}`, code === "declined");
       }
     );
+  }
+  function doSaveLog() {
+    const s = need();
+    const now = Date.now();
+    const name = logFileName(now);
+    saveText(name, logText(s, s.config.description || s.config.name || "(unnamed)", now), `Log saved as ${name}.`);
     return `Asking where to save ${name}...`;
+  }
+  function doSaveConfig() {
+    if (!downloads) throw new Error("Saving files is not available in this view.");
+    if (!config.saveXml()) {
+      config.panel.show();
+      throw new Error("The configuration has errors. See the log in the configuration window.");
+    }
+    return "Asking where to save the configuration...";
   }
   function doStatus() {
     const parts = [];
@@ -2210,11 +2720,17 @@ ${this.logArea.value}` : "");
       return session ? loadedMessage(session.config) : "Loaded.";
     },
     showConfig: () => config.panel.show(),
+    openEditor() {
+      if (!config.editorOpen) config.toggleEditor();
+      else config.panel.show();
+    },
+    saveConfig: doSaveConfig,
     loaded: () => session !== null,
     windowTitles: () => session ? session.items.map((i) => i.title) : [],
     run: doRun,
     stop: doStop,
     step: doStep,
+    back: doBack,
     init: doInit,
     setInterval: doInterval,
     setTick: doTick,
@@ -2227,8 +2743,12 @@ ${this.logArea.value}` : "");
       need().clearLog();
       return "Logs cleared.";
     },
+    showCompare: () => compare.panel.show(),
     showAll: () => panels.forEach((p) => p.panel.show()),
-    closeAll: () => panels.forEach((p) => p.panel.hide()),
+    closeAll() {
+      panels.forEach((p) => p.panel.hide());
+      compare.panel.hide();
+    },
     setRestore: doRestore,
     setLook: doLook,
     saveLog: doSaveLog,
@@ -2251,6 +2771,16 @@ ${this.logArea.value}` : "");
     }
     updateControls();
   }
+  config.onSave = (xml, c) => {
+    const name = configFileName(c);
+    try {
+      saveText(name, xml, `Configuration saved as ${name} (rename it to .xml to use it elsewhere).`);
+      say(`Asking where to save ${name}...`);
+    } catch (e) {
+      config.log(e.message);
+      say(e.message);
+    }
+  };
   config.onLoaded = (c, hadWarnings) => {
     buildWindows(c);
     say(loadedMessage(c));
@@ -2259,11 +2789,13 @@ ${this.logArea.value}` : "");
     scheduleSave();
   };
   $("bConfig").addEventListener("click", () => config.panel.show());
+  $("bCompare").addEventListener("click", () => runCommand("compare"));
   $("bShow").addEventListener("click", () => runCommand("show"));
   $("bClose").addEventListener("click", () => runCommand("close"));
   $("bInit").addEventListener("click", () => runCommand("init"));
   bRun.addEventListener("click", () => runCommand("run"));
   bStep.addEventListener("click", () => runCommand("step"));
+  bBack.addEventListener("click", () => runCommand("back"));
   $("bClearLog").addEventListener("click", () => runCommand("clearlog"));
   bSaveLog.addEventListener("click", () => runCommand("savelog"));
   $("bConsole").addEventListener("click", () => consolePanel.toggle());
@@ -2294,6 +2826,7 @@ ${this.logArea.value}` : "");
       }
       wasRunning = session.running;
       for (const p of panels) if (p.panel.visible) p.render(session);
+      if (compare.panel.visible) compare.render(session);
     }
     requestAnimationFrame(frame);
   }
