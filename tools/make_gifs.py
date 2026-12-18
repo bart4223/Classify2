@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Records one short GIF per phase of Classify for the wiki (640x480, palette of 48 colours).
 
-Usage:  python3 tools/make_gifs.py [dist/Classify.html] [wiki/]
+Usage:  python3 tools/make_gifs.py [dist/Classify.html] [wiki/] [--classic] [--light]
+        (the GIFs use the modern look and the dark appearance; --classic and --light switch them)
 Needs:  pip install playwright pillow  and  playwright install chromium
 The page runs on a fake clock, so every run looks the same and needs no real waiting.
 Phase 0 (preparation) has no GIF.
@@ -13,8 +14,11 @@ from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-HTML = Path(sys.argv[1] if len(sys.argv) > 1 else "dist/Classify.html").resolve()
-OUT = Path(sys.argv[2] if len(sys.argv) > 2 else "wiki")
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+MODERN = "--classic" not in sys.argv  # the GIFs show the modern look unless --classic is given
+SCHEME = "light" if "--light" in sys.argv else "dark"  # system appearance, dark unless --light is given
+HTML = Path(ARGS[0] if len(ARGS) > 0 else "dist/Classify.html").resolve()
+OUT = Path(ARGS[1] if len(ARGS) > 1 else "wiki")
 SIZE = (640, 480)
 VIEW = {"width": 880, "height": 660}  # 4:3, scaled down to 640x480
 COLORS = 48
@@ -51,10 +55,13 @@ class Recorder:
 
 
 def start(browser):
-    page = browser.new_page(viewport=VIEW)
+    page = browser.new_context(viewport=VIEW, color_scheme=SCHEME).new_page()
     page.clock.install()
     page.goto(HTML.as_uri())
     page.clock.run_for(100)
+    if MODERN:
+        page.check("#cModern")
+        page.clock.run_for(60)
     return page, Recorder(page)
 
 
@@ -124,7 +131,7 @@ def phase2(browser, out):
 
 
 def phase3(browser, out):
-    """User interface: windows, bars and points, tick generator, modern look."""
+    """User interface: windows, bars and points, run and stop."""
     page, rec = start(browser)
     load_sample(page, "02")
     side_by_side(page)
@@ -135,9 +142,6 @@ def phase3(browser, out):
     run_frames(rec, 400, 7)
     page.click("#bRun")  # the same button stops again
     rec.snap(500)
-    page.check("#cModern")
-    page.clock.run_for(100)
-    rec.snap(900)
     page.click("#bRun")
     run_frames(rec, 400, 8)
     rec.hold_last(900)
