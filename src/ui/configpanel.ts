@@ -20,6 +20,7 @@ export class ConfigPanel {
   private readonly logArea: HTMLTextAreaElement;
   private readonly summary: HTMLDivElement;
   private readonly editor = new ConfigEditor();
+  private readonly fold = document.createElement("button");
 
   constructor(workspace: HTMLElement, template: HTMLTemplateElement) {
     this.panel = new Panel(workspace, { width: 640, title: "Classify-Configuration" });
@@ -49,6 +50,11 @@ export class ConfigPanel {
       tools.append(b);
     }
     this.editor.el.append(tools);
+    // a click on this button folds the plain text away (or brings it back)
+    this.fold.type = "button";
+    this.fold.addEventListener("click", () => this.foldText(!this.xml.hidden));
+    tools.append(this.fold);
+    this.foldText(false);
     q("[data-act=editor]").addEventListener("click", () => this.toggleEditor());
     q("[data-act=save]").addEventListener("click", () => this.saveXml());
     q("[data-act=totext]").addEventListener("click", () => this.formToText());
@@ -84,24 +90,36 @@ export class ConfigPanel {
       }
     });
 
-    q("[data-act=load]").addEventListener("click", () => this.load());
+    q("[data-act=load]").addEventListener("click", () => {
+      // with the text folded away the form is what the user sees, so it is what gets loaded
+      if (this.editorOpen && this.xml.hidden) this.formToText(true);
+      this.load();
+    });
   }
 
   get editorOpen(): boolean {
     return !this.editor.el.hidden;
   }
 
+  /** Folds the plain XML text away (shrinks the panel) or shows it again. */
+  foldText(hide: boolean): void {
+    this.xml.hidden = hide;
+    this.fold.textContent = hide ? "\u25B8 Show text" : "\u25BE Hide text";
+    this.fold.title = hide ? "Show the plain XML text again" : "Fold the plain XML text away to make the panel smaller";
+  }
+
   /** Opens or closes the editor. Opening fills the form from the text when the text is a valid configuration. */
   toggleEditor(): void {
     this.editor.el.hidden = !this.editor.el.hidden;
+    if (!this.editorOpen) this.foldText(false); // without the editor the text is the only way to edit
     if (this.editorOpen && this.xml.value.trim() !== "") this.textToForm(true);
     this.panel.show();
   }
 
   /** Writes the form as XML into the text area. */
-  formToText(): void {
+  formToText(quiet = false): void {
     this.xml.value = configToXml(this.editor.read());
-    this.log("Editor values written to the text...");
+    if (!quiet) this.log("Editor values written to the text...");
   }
 
   /** Fills the form from the text area. Returns whether the text was valid. */

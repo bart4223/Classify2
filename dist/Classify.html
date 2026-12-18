@@ -32,6 +32,7 @@
   textarea { width: 100%; font: 12px ui-monospace, Menlo, monospace; border: 1px solid #888; resize: none; }
   .plog, .cfg-log { background: #a9a9a9; }
   .cfg-xml { height: 300px; background: #f2f2f2; resize: vertical; }
+  .cfg-xml[hidden] { display: none; }
   .cfg-log { height: 84px; margin-top: 8px; }
   .cfg-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
   .cfg-edit { background: #d8d8d8; border: 1px solid #999; padding: 8px; margin-bottom: 8px; }
@@ -2158,6 +2159,7 @@ Load a sample and customize your Classify adventure.`;
     logArea;
     summary;
     editor = new ConfigEditor();
+    fold = document.createElement("button");
     constructor(workspace2, template) {
       this.panel = new Panel(workspace2, { width: 640, title: "Classify-Configuration" });
       this.panel.body.append(template.content.cloneNode(true));
@@ -2184,6 +2186,10 @@ Load a sample and customize your Classify adventure.`;
         tools.append(b);
       }
       this.editor.el.append(tools);
+      this.fold.type = "button";
+      this.fold.addEventListener("click", () => this.foldText(!this.xml.hidden));
+      tools.append(this.fold);
+      this.foldText(false);
       q("[data-act=editor]").addEventListener("click", () => this.toggleEditor());
       q("[data-act=save]").addEventListener("click", () => this.saveXml());
       q("[data-act=totext]").addEventListener("click", () => this.formToText());
@@ -2214,21 +2220,31 @@ Load a sample and customize your Classify adventure.`;
           this.log(`Could not read ${f.name}: ${e instanceof Error ? e.message : String(e)}`);
         }
       });
-      q("[data-act=load]").addEventListener("click", () => this.load());
+      q("[data-act=load]").addEventListener("click", () => {
+        if (this.editorOpen && this.xml.hidden) this.formToText(true);
+        this.load();
+      });
     }
     get editorOpen() {
       return !this.editor.el.hidden;
     }
+    /** Folds the plain XML text away (shrinks the panel) or shows it again. */
+    foldText(hide) {
+      this.xml.hidden = hide;
+      this.fold.textContent = hide ? "\u25B8 Show text" : "\u25BE Hide text";
+      this.fold.title = hide ? "Show the plain XML text again" : "Fold the plain XML text away to make the panel smaller";
+    }
     /** Opens or closes the editor. Opening fills the form from the text when the text is a valid configuration. */
     toggleEditor() {
       this.editor.el.hidden = !this.editor.el.hidden;
+      if (!this.editorOpen) this.foldText(false);
       if (this.editorOpen && this.xml.value.trim() !== "") this.textToForm(true);
       this.panel.show();
     }
     /** Writes the form as XML into the text area. */
-    formToText() {
+    formToText(quiet = false) {
       this.xml.value = configToXml(this.editor.read());
-      this.log("Editor values written to the text...");
+      if (!quiet) this.log("Editor values written to the text...");
     }
     /** Fills the form from the text area. Returns whether the text was valid. */
     textToForm(quiet = false) {
