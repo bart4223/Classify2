@@ -41,6 +41,8 @@ by Bart4223 before the next one starts.
   also when stepping back and forward again
 - New algorithms are named like the old ones (`HeapSortAlgorithm`, ...). Radix sort only writes (no compares, no swaps)
 - Saved files cannot have the extension `.xml` (allowlist of the file saving), so configurations are saved as `Name.xml.txt`
+- The editor helps with maintaining configurations: hints with limits per field, a description per window row, live check
+  (`checkConfig` in the core: errors block, warnings only note), move/copy/remove per window
 - Phase 5 (extras) is definitely part of the project
 
 ## Phase 0 - Preparation

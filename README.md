@@ -51,6 +51,9 @@ also runs as a Mac app. The old XML sample files still load unchanged.
 5. Colours: orange = compared, red = swapped or written, blue = sorted.
 6. **Back** undoes one step in every window, **Step** replays it. **Compare** opens the comparison window.
    The **Editor** in the configuration window builds a configuration with a form; **Save XML...** saves it.
+   The editor explains every field with its limits, describes each window's algorithm and scenario, marks wrong fields
+   in red and checks the whole form after each change (errors block loading and saving, notes only point at oddities).
+   Windows can be moved up and down, copied and removed.
    Saving files does not allow the extension `.xml`, so the file is called `Name.xml.txt`: rename it to use it elsewhere
    (loading a file has no filter and takes it as it is).
 7. **Save Log** writes the logs of all windows into one text file.

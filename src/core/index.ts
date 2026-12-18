@@ -17,6 +17,7 @@ export {
   DEFAULT_TICK_ENABLED,
   DEFAULT_TICK_INTERVAL,
   MAX_TICK_INTERVAL,
+  MAX_MAX_VALUE,
   TICK_UNIT_MS,
 } from "./config.ts";
 export type { ClassifyConfig, ItemConfig, ConfigResult } from "./config.ts";
@@ -33,3 +34,5 @@ export { logText, logFileName, formatClock } from "./logtext.ts";
 export { compareRows } from "./compare.ts";
 export type { CompareRow } from "./compare.ts";
 export { configToXml, configFileName } from "./configxml.ts";
+export { checkConfig } from "./configxml.ts";
+export type { ConfigIssue, ConfigCheck } from "./configxml.ts";

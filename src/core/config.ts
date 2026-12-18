@@ -9,6 +9,7 @@ export const DEFAULT_MAX_VALUE = 400;
 export const DEFAULT_TICK_ENABLED = true;
 export const DEFAULT_TICK_INTERVAL = 5;
 export const MAX_TICK_INTERVAL = 1000;
+export const MAX_MAX_VALUE = 1_000_000;
 /** One tick interval unit in milliseconds ("Interval = Value * 10ms"). */
 export const TICK_UNIT_MS = 10;
 
@@ -84,7 +85,7 @@ export function parseConfig(xml: string): ConfigResult {
   const gen = child(root, "ElementGenerator");
   if (gen) checkChildren(gen, ["Count", "MaxValue"]);
   const count = wholeNumber(child(gen, "Count"), "ElementGenerator/Count", DEFAULT_COUNT, 1, MAX_COUNT);
-  const maxValue = wholeNumber(child(gen, "MaxValue"), "ElementGenerator/MaxValue", DEFAULT_MAX_VALUE, 1, 1_000_000);
+  const maxValue = wholeNumber(child(gen, "MaxValue"), "ElementGenerator/MaxValue", DEFAULT_MAX_VALUE, 1, MAX_MAX_VALUE);
   if (maxValue < count) {
     warnings.push(`MaxValue (${maxValue}) is smaller than Count (${count}), so values will repeat`);
   }

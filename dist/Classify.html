@@ -35,7 +35,18 @@
   .cfg-log { height: 84px; margin-top: 8px; }
   .cfg-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
   .cfg-edit { background: #d8d8d8; border: 1px solid #999; padding: 8px; margin-bottom: 8px; }
-  .cfg-edit .ed-grid { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 6px; }
+  .cfg-edit .ed-grid { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 6px; }
+  .cfg-edit .ed-field { max-width: 190px; }
+  .cfg-edit .ed-hint { display: block; color: #555; font-size: 10.5px; line-height: 1.25; }
+  .cfg-edit .ed-title { font-weight: 600; margin: 8px 0 4px; }
+  .cfg-edit .ed-row { flex-wrap: wrap; margin-bottom: 8px; }
+  .cfg-edit .ed-info { flex-basis: 100%; color: #555; font-size: 10.5px; }
+  .cfg-edit .ed-tools-row { display: inline-flex; gap: 4px; }
+  .cfg-edit input.bad { outline: 2px solid #c0392b; background: #fdeaea; }
+  .cfg-edit .ed-status { margin-top: 8px; padding: 5px 8px; border-left: 4px solid #999; background: #ececec; font-size: 11.5px; }
+  .cfg-edit .ed-status .ok { color: #1e6b32; }
+  .cfg-edit .ed-status .err { color: #b3261e; font-weight: 600; }
+  .cfg-edit .ed-status .warn { color: #8a5a00; }
   .cfg-edit .ed-wide { display: block; margin-bottom: 6px; }
   .cfg-edit .ed-row { display: flex; gap: 6px; margin-bottom: 4px; }
   .cfg-edit .ed-row select { flex: 1; min-width: 0; }
@@ -96,6 +107,8 @@
   body.modern table.cmp td { border-bottom: 1px solid #eef0f5; }
   body.modern table.cmp td.bar .fill { background: #b9cbfa; border-radius: 4px; }
   body.modern .cfg-edit { background: #f7f8fc; border: 1px solid var(--line); border-radius: 10px; }
+  body.modern .cfg-edit .ed-status { background: #fff; border-left-color: var(--accent); border-radius: 6px; }
+  body.modern .cfg-edit .ed-hint, body.modern .cfg-edit .ed-info { color: var(--muted); }
   body.modern .cfg-edit select { border: 1px solid var(--line); border-radius: 6px; padding: 3px; }
   body.modern #console { background: #171b26; border-top: 1px solid #2c3345; }
   body.modern .con-bar { background: #20263a; border-radius: 0; }
@@ -785,6 +798,7 @@
   var DEFAULT_TICK_ENABLED = true;
   var DEFAULT_TICK_INTERVAL = 5;
   var MAX_TICK_INTERVAL = 1e3;
+  var MAX_MAX_VALUE = 1e6;
   var TICK_UNIT_MS = 10;
   function tickMilliseconds(config2) {
     return config2.tickGenerator.interval * TICK_UNIT_MS;
@@ -829,7 +843,7 @@
     const gen = child(root, "ElementGenerator");
     if (gen) checkChildren(gen, ["Count", "MaxValue"]);
     const count = wholeNumber(child(gen, "Count"), "ElementGenerator/Count", DEFAULT_COUNT, 1, MAX_COUNT);
-    const maxValue = wholeNumber(child(gen, "MaxValue"), "ElementGenerator/MaxValue", DEFAULT_MAX_VALUE, 1, 1e6);
+    const maxValue = wholeNumber(child(gen, "MaxValue"), "ElementGenerator/MaxValue", DEFAULT_MAX_VALUE, 1, MAX_MAX_VALUE);
     if (maxValue < count) {
       warnings.push(`MaxValue (${maxValue}) is smaller than Count (${count}), so values will repeat`);
     }
@@ -1582,6 +1596,36 @@ Load a sample and customize your Classify adventure.`;
     const base = (c.name || c.description || "Classify").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
     return `${base || "Classify"}.xml.txt`;
   }
+  var isWhole = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+  function checkConfig(c) {
+    const errors = [];
+    const warnings = [];
+    if (!isWhole(c.count, 1, MAX_COUNT)) errors.push({ field: "count", text: `Count must be a whole number from 1 to ${MAX_COUNT}.` });
+    if (!isWhole(c.maxValue, 1, MAX_MAX_VALUE)) errors.push({ field: "maxValue", text: `Max value must be a whole number from 1 to ${MAX_MAX_VALUE}.` });
+    if (!isWhole(c.tickGenerator.interval, 1, MAX_TICK_INTERVAL)) {
+      errors.push({ field: "interval", text: `Interval must be a whole number from 1 to ${MAX_TICK_INTERVAL} (units of ${TICK_UNIT_MS} ms).` });
+    }
+    if (c.items.length === 0) errors.push({ field: "items", text: "At least one window is needed." });
+    c.items.forEach((it, i) => {
+      if (!ALGORITHMS.some((a) => a.name === it.algorithm)) errors.push({ field: "items", text: `Window ${i + 1}: unknown algorithm ${it.algorithm}.` });
+      if (!isScenario(it.scenario)) errors.push({ field: "items", text: `Window ${i + 1}: unknown scenario ${it.scenario}.` });
+    });
+    if (isWhole(c.count, 1, MAX_COUNT) && isWhole(c.maxValue, 1, MAX_MAX_VALUE) && c.maxValue < c.count) {
+      warnings.push(`Max value (${c.maxValue}) is smaller than Count (${c.count}), so values will repeat.`);
+    }
+    const seen = /* @__PURE__ */ new Set();
+    for (const it of c.items) {
+      const key = `${it.algorithm}/${it.scenario}`;
+      if (seen.has(key)) {
+        warnings.push(`${it.algorithm} with ${it.scenario} appears more than once. The windows get a number (#2, ...).`);
+        break;
+      }
+      seen.add(key);
+    }
+    if (c.items.length > 8) warnings.push(`${c.items.length} windows need a lot of room on the screen.`);
+    if (c.name.trim() === "" && c.description.trim() === "") warnings.push("Name and description are empty. The saved file is called Classify.xml.txt.");
+    return { errors, warnings };
+  }
 
   // samples/sample01.xml
   var sample01_default = '<?xml version="1.0"?>\n<ClassifyManager>\n    <Name>SAMPLE01</Name>\n    <Description>Sample 01</Description>\n    <ElementGenerator>\n         <Count>30</Count>\n         <MaxValue>100</MaxValue>\n    </ElementGenerator>\n    <TickGenerator>\n        <Enabled>true</Enabled>\n        <Interval>5</Interval>\n    </TickGenerator>\n    <Items>\n        <Item>\n            <SortAlgorithm>BubbleSortAlgorithm</SortAlgorithm>\n            <Scenario>Scenario4</Scenario>\n        </Item>\n    </Items>\n</ClassifyManager>\n';
@@ -1880,7 +1924,14 @@ Load a sample and customize your Classify adventure.`;
     maxValue = this.input("number");
     tick = this.input("checkbox");
     interval = this.input("number");
+    ms = document.createElement("span");
     rows = document.createElement("div");
+    status = document.createElement("div");
+    fields = {
+      count: this.count,
+      maxValue: this.maxValue,
+      interval: this.interval
+    };
     constructor() {
       this.el = document.createElement("div");
       this.el.className = "cfg-edit";
@@ -1888,25 +1939,43 @@ Load a sample and customize your Classify adventure.`;
       this.description.style.width = "100%";
       const grid = document.createElement("div");
       grid.className = "ed-grid";
-      const field = (label, control) => {
+      const field = (label, control, hint, extra) => {
         const l = document.createElement("label");
+        l.title = hint;
         l.append(`${label} `, control);
-        grid.append(l);
+        if (extra) l.append(" ", extra);
+        const h = document.createElement("small");
+        h.className = "ed-hint";
+        h.textContent = hint;
+        const box = document.createElement("div");
+        box.className = "ed-field";
+        box.append(l, h);
+        grid.append(box);
       };
-      field("Name", this.name);
-      field("Count", this.count);
-      field("Max value", this.maxValue);
-      field("Interval (x 10 ms)", this.interval);
-      field("Tick generator", this.tick);
+      field("Name", this.name, "Short name, used for the saved file.");
+      field("Count", this.count, `How many elements each window sorts, 1 to ${MAX_COUNT}.`);
+      field("Max value", this.maxValue, `Largest value of an element, 1 to ${MAX_MAX_VALUE}. Better not below Count.`);
+      field("Tick generator", this.tick, "On: Run steps by itself. Off: step by step with Step.");
+      field("Interval", this.interval, `Time between two ticks in units of ${TICK_UNIT_MS} ms, 1 to ${MAX_TICK_INTERVAL}.`, this.ms);
       const desc = document.createElement("label");
       desc.className = "ed-wide";
       desc.append("Description ", this.description);
+      const rowsHead = document.createElement("div");
+      rowsHead.className = "ed-title";
+      rowsHead.textContent = "Windows (one per algorithm; the same algorithm may appear with different scenarios)";
       this.rows.className = "ed-rows";
       const add = document.createElement("button");
       add.type = "button";
       add.textContent = "Add window";
-      add.addEventListener("click", () => this.addRow("BubbleSortAlgorithm", "Scenario3"));
-      this.el.append(grid, desc, this.rows, add);
+      add.addEventListener("click", () => {
+        this.addRow("BubbleSortAlgorithm", "Scenario3");
+        this.update();
+      });
+      this.status.className = "ed-status";
+      this.status.setAttribute("role", "status");
+      this.el.append(grid, desc, rowsHead, this.rows, add, this.status);
+      this.el.addEventListener("input", () => this.update());
+      this.el.addEventListener("change", () => this.update());
       this.fill(_ConfigEditor.defaults());
     }
     static defaults() {
@@ -1931,6 +2000,7 @@ Load a sample and customize your Classify adventure.`;
       this.interval.value = String(c.tickGenerator.interval);
       this.rows.replaceChildren();
       for (const it of c.items) this.addRow(it.algorithm, it.scenario);
+      this.update();
     }
     /** The values of the form. Numbers that are not numbers stay NaN, so the reader reports them with a line number. */
     read() {
@@ -1949,13 +2019,35 @@ Load a sample and customize your Classify adventure.`;
         items
       };
     }
+    /** Checks the form and shows the result: marked fields, milliseconds, the status line. */
+    update() {
+      const c = this.read();
+      const check = checkConfig(c);
+      for (const [key, el] of Object.entries(this.fields)) {
+        el.classList.toggle("bad", check.errors.some((e) => e.field === key));
+      }
+      this.ms.textContent = Number.isFinite(c.tickGenerator.interval) ? `= ${c.tickGenerator.interval * TICK_UNIT_MS} ms` : "";
+      this.status.replaceChildren();
+      const line = (cls, text) => {
+        const d = document.createElement("div");
+        d.className = cls;
+        d.textContent = text;
+        this.status.append(d);
+      };
+      if (check.errors.length === 0) {
+        line("ok", `Fine: ${c.items.length} window${c.items.length === 1 ? "" : "s"}, ${c.count} elements, values up to ${c.maxValue}.`);
+      }
+      for (const e of check.errors) line("err", e.text);
+      for (const w of check.warnings) line("warn", `Note: ${w}`);
+      this.updateRows();
+    }
     input(type) {
       const i = document.createElement("input");
       i.type = type;
       if (type === "number") i.style.width = "70px";
       return i;
     }
-    addRow(algorithm, scenario) {
+    addRow(algorithm, scenario, before) {
       const row = document.createElement("div");
       row.className = "ed-row";
       const alg = document.createElement("select");
@@ -1963,7 +2055,6 @@ Load a sample and customize your Classify adventure.`;
         const o = document.createElement("option");
         o.value = a.name;
         o.textContent = a.title;
-        o.title = a.description;
         alg.append(o);
       }
       alg.value = algorithm;
@@ -1971,16 +2062,58 @@ Load a sample and customize your Classify adventure.`;
       for (const s of SCENARIOS) {
         const o = document.createElement("option");
         o.value = s;
-        o.textContent = `${s} - ${SCENARIO_DESCRIPTIONS[s]}`;
+        o.textContent = s;
         scen.append(o);
       }
       scen.value = scenario;
-      const del = document.createElement("button");
-      del.type = "button";
-      del.textContent = "Remove";
-      del.addEventListener("click", () => row.remove());
-      row.append(alg, scen, del);
-      this.rows.append(row);
+      const tools = document.createElement("span");
+      tools.className = "ed-tools-row";
+      const tool = (text, tip, act) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = text;
+        b.title = tip;
+        b.addEventListener("click", act);
+        tools.append(b);
+      };
+      tool("Up", "Move this window up", () => {
+        const prev = row.previousElementSibling;
+        if (prev) prev.before(row);
+        this.update();
+      });
+      tool("Down", "Move this window down", () => {
+        const next = row.nextElementSibling;
+        if (next) next.after(row);
+        this.update();
+      });
+      tool("Copy", "Add a copy of this window below", () => {
+        this.addRow(alg.value, scen.value, row.nextElementSibling);
+        this.update();
+      });
+      tool("Remove", "Remove this window", () => {
+        row.remove();
+        this.update();
+      });
+      const info = document.createElement("small");
+      info.className = "ed-info";
+      row.append(alg, scen, tools, info);
+      if (before) before.before(row);
+      else this.rows.append(row);
+      return row;
+    }
+    /** Each window row explains its algorithm and scenario; the buttons at the ends are switched off where they do nothing. */
+    updateRows() {
+      const rows = Array.from(this.rows.children);
+      rows.forEach((row, i) => {
+        const [alg, scen] = Array.from(row.querySelectorAll("select"));
+        const a = ALGORITHMS.find((x) => x.name === alg.value);
+        const info = row.querySelector(".ed-info");
+        if (info) info.textContent = `${i + 1}. ${a?.description ?? ""} - ${SCENARIO_DESCRIPTIONS[scen.value] ?? ""}`;
+        const [up, down, , remove] = Array.from(row.querySelectorAll("button"));
+        up.disabled = i === 0;
+        down.disabled = i === rows.length - 1;
+        remove.disabled = rows.length === 1;
+      });
     }
   };
 

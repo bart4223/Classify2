@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ALGORITHMS, configFileName, configToXml, parseConfig, SCENARIOS } from "../src/core/index.ts";
+import { ALGORITHMS, checkConfig, configFileName, configToXml, parseConfig, SCENARIOS } from "../src/core/index.ts";
 import type { ClassifyConfig } from "../src/core/index.ts";
 
 const load = (xml: string): ClassifyConfig => {
@@ -62,4 +62,60 @@ test("configFileName gives a safe .xml.txt name", () => {
   assert.equal(configFileName({ name: "", description: "My test: 1/2" }), "My-test-1-2.xml.txt");
   assert.equal(configFileName({ name: "äöü", description: "" }), "Classify.xml.txt");
   assert.equal(configFileName({ name: "", description: "" }), "Classify.xml.txt");
+});
+
+
+
+const good = (): ClassifyConfig => ({
+  name: "X",
+  description: "X",
+  count: 20,
+  maxValue: 100,
+  tickGenerator: { enabled: true, interval: 5 },
+  items: [{ algorithm: "BubbleSortAlgorithm", scenario: "Scenario3" }],
+});
+
+test("checkConfig: a good configuration has no errors and no warnings", () => {
+  assert.deepEqual(checkConfig(good()), { errors: [], warnings: [] });
+});
+
+test("checkConfig finds the same errors the reader would, by field", () => {
+  const c = good();
+  c.count = 0;
+  c.maxValue = Number.NaN;
+  c.tickGenerator.interval = 1001;
+  c.items = [];
+  const fields = checkConfig(c).errors.map((e) => e.field);
+  assert.deepEqual(fields, ["count", "maxValue", "interval", "items"]);
+  for (const bad of [{ count: 1001 }, { count: 1.5 }, { maxValue: 1_000_001 }]) {
+    const r = parseConfig(configToXml({ ...good(), ...bad }));
+    assert.ok(!r.ok);
+    assert.equal(checkConfig({ ...good(), ...bad }).errors.length, 1);
+  }
+  const ok = { ...good(), count: 1000, maxValue: 1_000_000 };
+  assert.ok(parseConfig(configToXml(ok)).ok);
+  assert.deepEqual(checkConfig(ok).errors, []);
+});
+
+test("checkConfig names unknown algorithms and scenarios with the window number", () => {
+  const c = good();
+  c.items.push({ algorithm: "NopeSort", scenario: "Scenario9" as never });
+  const t = checkConfig(c).errors.map((e) => e.text);
+  assert.deepEqual(t, ["Window 2: unknown algorithm NopeSort.", "Window 2: unknown scenario Scenario9."]);
+});
+
+test("checkConfig warnings: repeated values, doubles, many windows, empty names", () => {
+  const c = good();
+  c.maxValue = 10;
+  c.items.push({ ...c.items[0] });
+  c.name = "";
+  c.description = " ";
+  const w = checkConfig(c).warnings;
+  assert.equal(w.length, 3);
+  assert.match(w[0], /smaller than Count/);
+  assert.match(w[1], /more than once/);
+  assert.match(w[2], /empty/);
+  const many = good();
+  many.items = Array.from({ length: 9 }, (_, i) => ({ algorithm: "BubbleSortAlgorithm", scenario: (["Scenario1", "Scenario2", "Scenario3", "Scenario4", "Scenario5"] as const)[i % 5] }));
+  assert.ok(checkConfig(many).warnings.some((x) => /9 windows/.test(x)));
 });
