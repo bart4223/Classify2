@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<ClassifyManager>
+    <Name>SAMPLE06</Name>
+    <Description>The fast ones</Description>
+    <ElementGenerator>
+         <Count>60</Count>
+         <MaxValue>500</MaxValue>
+    </ElementGenerator>
+    <TickGenerator>
+        <Enabled>true</Enabled>
+        <Interval>5</Interval>
+    </TickGenerator>
+    <Items>
+        <Item>
+            <SortAlgorithm>QuickSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario3</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>MergeSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario3</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>HeapSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario3</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>ShellSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario3</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>RadixSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario3</Scenario>
+        </Item>
+    </Items>
+</ClassifyManager>

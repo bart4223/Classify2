@@ -91,7 +91,7 @@ through the history, Esc closes it. Commands can be abbreviated as long as that 
 ### Mac app
 
 Installed from Claude as an app, Classify gets a Dock icon and a menu (Classify, Run, Windows, Edit) with
-keyboard shortcuts, for example Cmd+R run/stop, Cmd+T step, Cmd+Shift+T back, Cmd+Shift+M compare, Cmd+I init, Cmd+1 to Cmd+4 samples, Cmd+S save log,
+keyboard shortcuts, for example Cmd+R run/stop, Cmd+T step, Cmd+Shift+T back, Cmd+Shift+M compare, Cmd+I init, Cmd+1 to Cmd+9 samples, Cmd+S save log,
 Cmd+K console. Cmd+Q comes from Claude's own menu.
 
 ## Configuration
@@ -142,7 +142,7 @@ tick generator on, interval 5). Problems are reported with line numbers:
 
 - TypeScript, bundled with esbuild into one HTML file (`dist/Classify.html`)
 - Core without DOM (`src/core`: steps, generator, algorithms, run, xml, config, session, console and commands, saved state, log text), tested with `node:test`
-- `samples/` holds the four old sample files, unchanged. They are test data and built-in samples
+- `samples/` holds the four old sample files (01 to 04, unchanged) and six new ones (05 to 10: simple sorts, the fast ones, the bubble family, worst case, a big race with eight algorithms, many duplicates). They are test data and built-in samples
 - `npm install`, `npm test`, `npm run check` (types), `npm run build`
 - UI separated (`ui.ts`, `page.html`), checked in the browser with Playwright
 - Algorithms produce a list of steps (compare, swap, write) that the UI replays. This makes

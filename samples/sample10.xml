@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<ClassifyManager>
+    <Name>SAMPLE10</Name>
+    <Description>Many duplicates: few different values</Description>
+    <ElementGenerator>
+         <Count>60</Count>
+         <MaxValue>10</MaxValue>
+    </ElementGenerator>
+    <TickGenerator>
+        <Enabled>true</Enabled>
+        <Interval>5</Interval>
+    </TickGenerator>
+    <Items>
+        <Item>
+            <SortAlgorithm>BubbleSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario3</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>QuickSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario3</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>MergeSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario3</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>RadixSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario3</Scenario>
+        </Item>
+    </Items>
+</ClassifyManager>

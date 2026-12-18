@@ -20,7 +20,7 @@ export function buildMenu(a: MenuActions, sampleIds: string[]): MenuItem[] {
         { label: "Editor", accelerator: "CmdOrCtrl+Shift+E", click: cmd("editor") },
         { label: "Load", accelerator: "CmdOrCtrl+Return", click: cmd("load") },
         { label: "Save Configuration...", accelerator: "CmdOrCtrl+Shift+S", click: cmd("saveconfig") },
-        { label: "Samples", submenu: sampleIds.map((id, i) => ({ label: `Sample ${id}`, accelerator: `CmdOrCtrl+${i + 1}`, click: cmd(`sample ${id}`) })) },
+        { label: "Samples", submenu: sampleIds.map((id, i) => ({ label: `Sample ${id}`, ...(i < 9 ? { accelerator: `CmdOrCtrl+${i + 1}` } : {}), click: cmd(`sample ${id}`) })) },
         { type: "separator" },
         { label: "Save Log...", accelerator: "CmdOrCtrl+S", click: cmd("savelog") },
         { label: "Console", accelerator: "CmdOrCtrl+K", click: () => a.toggleConsole() },

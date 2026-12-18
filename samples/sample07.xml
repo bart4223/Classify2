@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<ClassifyManager>
+    <Name>SAMPLE07</Name>
+    <Description>The bubble family</Description>
+    <ElementGenerator>
+         <Count>40</Count>
+         <MaxValue>300</MaxValue>
+    </ElementGenerator>
+    <TickGenerator>
+        <Enabled>true</Enabled>
+        <Interval>5</Interval>
+    </TickGenerator>
+    <Items>
+        <Item>
+            <SortAlgorithm>BubbleSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario3</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>BubbleSortStepIIAlgorithm</SortAlgorithm>
+            <Scenario>Scenario3</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>BubbleSortStepIIIAlgorithm</SortAlgorithm>
+            <Scenario>Scenario3</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>CocktailSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario3</Scenario>
+        </Item>
+    </Items>
+</ClassifyManager>

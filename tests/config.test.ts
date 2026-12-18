@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   parseConfig,
+  checkConfig,
   configHelp,
   tickMilliseconds,
   ALGORITHMS,
@@ -211,4 +212,15 @@ test("help text lists every algorithm, scenario and the limits", () => {
   for (const a of ALGORITHMS) assert.ok(h.includes(a.name), a.name);
   for (const s of SCENARIOS) assert.ok(h.includes(s), s);
   assert.match(h, /1 to 1000/);
+});
+
+test("the new samples 05 to 10 are valid (sample 10 only notes its repeated values)", () => {
+  for (const n of ["05", "06", "07", "08", "09", "10"]) {
+    const r = parseConfig(sample(n));
+    assert.ok(r.ok, `sample ${n}`);
+    if (!r.ok) continue;
+    // sample 10 has fewer different values than elements on purpose
+    assert.equal(r.warnings.length, n === "10" ? 1 : 0, `sample ${n}`);
+    assert.equal(checkConfig(r.config).errors.length, 0, `sample ${n}`);
+  }
 });

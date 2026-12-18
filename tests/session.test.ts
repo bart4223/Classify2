@@ -304,3 +304,15 @@ test("stepBack stops a running tick generator, init resets the tick count", () =
   assert.equal(s.ticks, 0);
   assert.equal(s.canStepBack, false);
 });
+
+test("the new samples 05 to 10 run to the end and every window is sorted", () => {
+  for (const n of ["05", "06", "07", "08", "09", "10"]) {
+    const s = new Session(sample(n), { random: seeded(7) });
+    for (let i = 0; i < 200000 && s.items.some((x) => !x.finished); i++) s.tick();
+    for (const it of s.items) {
+      const a = it.run.elements;
+      assert.ok(it.finished, `sample ${n} ${it.title}`);
+      assert.ok(a.every((v: number, k: number) => k === 0 || a[k - 1] <= v), `sample ${n} ${it.title}`);
+    }
+  }
+});

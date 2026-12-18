@@ -73,6 +73,7 @@ Goal: load the old configuration files.
 - [x] Config model: name, description, count, max value, tick generator, items
 - [x] Validation with clear error messages (unknown algorithm or scenario, bad numbers)
 - [x] The four old samples as test fixtures
+- [x] Six more samples (05 to 10) for typical comparisons, all tested to run to a sorted end
 - [x] Built-in samples to pick from, load from file (file dialog without filter)
 
 Milestone: `SAMPLE01` to `SAMPLE04` load and produce the same setup as in the old app. (Done: 87 tests; the page loads samples and files and shows every item sorting once.)

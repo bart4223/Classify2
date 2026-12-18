@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<ClassifyManager>
+    <Name>SAMPLE09</Name>
+    <Description>Big race: eight algorithms, same data</Description>
+    <ElementGenerator>
+         <Count>100</Count>
+         <MaxValue>1000</MaxValue>
+    </ElementGenerator>
+    <TickGenerator>
+        <Enabled>true</Enabled>
+        <Interval>5</Interval>
+    </TickGenerator>
+    <Items>
+        <Item>
+            <SortAlgorithm>BubbleSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario5</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>InsertSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario5</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>SelectSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario5</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>MergeSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario5</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>QuickSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario5</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>HeapSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario5</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>ShellSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario5</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>RadixSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario5</Scenario>
+        </Item>
+    </Items>
+</ClassifyManager>

@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<ClassifyManager>
+    <Name>SAMPLE08</Name>
+    <Description>Worst case: reversed values</Description>
+    <ElementGenerator>
+         <Count>40</Count>
+         <MaxValue>300</MaxValue>
+    </ElementGenerator>
+    <TickGenerator>
+        <Enabled>true</Enabled>
+        <Interval>5</Interval>
+    </TickGenerator>
+    <Items>
+        <Item>
+            <SortAlgorithm>BubbleSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario1</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>InsertSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario1</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>QuickSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario1</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>MergeSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario1</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>HeapSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario1</Scenario>
+        </Item>
+        <Item>
+            <SortAlgorithm>ShellSortAlgorithm</SortAlgorithm>
+            <Scenario>Scenario1</Scenario>
+        </Item>
+    </Items>
+</ClassifyManager>
