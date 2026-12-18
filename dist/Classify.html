@@ -6,7 +6,7 @@
 <title>Classify</title>
 <meta name="claude:search" content="Classify visualizes and compares sorting algorithms such as bubble sort, quick sort, merge sort and slow sort. Load a sample or an XML configuration, then watch one window per algorithm sort the same data as animated bars or points, with step counters and a log. Movable grey windows on a grey workspace, similar to a classic sorting visualizer.">
 <style>
-  :root { color-scheme: light; }
+  :root { color-scheme: light dark; }  /* the page follows the system appearance */
   * { box-sizing: border-box; }
   body { font: 14px system-ui, sans-serif; margin: 0; background: #e6e6e6; color: #222; }
   button { padding: 4px 12px; font: inherit; }
@@ -81,6 +81,30 @@
   .con-typed { visibility: hidden; }
   .con-sug { color: #7d7d7d; }
   .con-in { position: relative; width: 100%; background: transparent; color: #fff; border: 1px solid #666; padding: 4px 6px; font: inherit; }
+  /* ---- dark appearance (follows the system), classic look ---- */
+  @media (prefers-color-scheme: dark) {
+    body { background: #1c1c1e; color: #e2e2e6; }
+    #controller { background: #3a3a3d; }
+    #message { color: #d6d6da; }
+    .panel { background: #2b2b2e; border-color: #55555a; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
+    .ph { background: #46464a; }
+    .ps { color: #d0d0d4; }
+    canvas.chart { border-color: #55555a; }
+    .counts { color: #c4c4c9; }
+    textarea { border-color: #55555a; color: #e2e2e6; }
+    .plog, .cfg-log { background: #242427; }
+    .cfg-xml, .cfg-help { background: #1f1f22; border-color: #55555a; }
+    .cfg-edit { background: #323235; border-color: #55555a; }
+    .cfg-edit .ed-hint, .cfg-edit .ed-info { color: #a9a9b0; }
+    .cfg-edit input.bad { background: #4a2626; }
+    .cfg-edit .ed-status { background: #26262a; border-left-color: #6a6a70; }
+    .cfg-edit .ed-status .ok { color: #6fcf88; }
+    .cfg-edit .ed-status .err { color: #ff8a80; }
+    .cfg-edit .ed-status .warn { color: #e8b04a; }
+    table.cmp th { background: #46464a; }
+    table.cmp td { border-bottom-color: #46464a; }
+    table.cmp td.bar .fill { background: #3d6b4a; }
+  }
   /* ---- modern look: same markup, other paint ---- */
   body.modern { --accent: #3b6df0; --ink: #1d2433; --muted: #6b7385; --line: #dfe3ec;
                 font-family: ui-sans-serif, -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif; background: #f3f5f9; color: var(--ink); }
@@ -117,6 +141,25 @@
   body.modern .con-in { border: 1px solid #2c3345; border-radius: 8px; }
   body.modern .con-row { border-top: 1px solid #2c3345; }
   body.modern .con-x { background: transparent; color: #fff; border-color: transparent; box-shadow: none; }
+  /* ---- dark appearance (follows the system), modern look ---- */
+  @media (prefers-color-scheme: dark) {
+    body.modern { --accent: #6f93ff; --ink: #e6e9f2; --muted: #98a0b5; --line: #2f3647; background: #11141b; }
+    body.modern button { background: #1e2330; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+    body.modern button:hover:not(:disabled) { background: #283049; box-shadow: 0 2px 8px rgba(111,147,255,.25); }
+    body.modern #controller { background: rgba(22,26,36,.85); box-shadow: 0 2px 14px rgba(0,0,0,.5); }
+    body.modern .panel { background: #171b26; box-shadow: 0 6px 24px rgba(0,0,0,.55); }
+    body.modern .ph { background: #1e2330; }
+    body.modern .plog, body.modern .cfg-log { background: #11141b; }
+    body.modern .cfg-xml, body.modern .cfg-help { background: #12161f; }
+    body.modern table.cmp th { background: #1e2330; }
+    body.modern table.cmp td { border-bottom-color: #232a3a; }
+    body.modern table.cmp td.bar .fill { background: #35508f; }
+    body.modern .cfg-edit { background: #1b202c; }
+    body.modern .cfg-edit .ed-status { background: #12161f; }
+    body.modern #console { background: #0d1017; }
+    body.modern .con-bar { background: #171c28; }
+    body.modern .con-field { background: #080a0f; }
+  }
 </style>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
 </head>
@@ -2463,7 +2506,7 @@ ${this.logArea.value}` : "");
   }
 
   // src/ui/chart.ts
-  var COLORS2 = {
+  var LIGHT = {
     background: "#e9e9e9",
     axis: "#222",
     bar: "#006400",
@@ -2474,6 +2517,20 @@ ${this.logArea.value}` : "");
     indicator1: "#808080",
     indicator2: "#a9a9a9"
   };
+  var DARK = {
+    background: "#171a21",
+    axis: "#c9cdd6",
+    bar: "#3a9d4a",
+    barDone: "#4a90d9",
+    compare: "#e0a030",
+    changed: "#e0584a",
+    outline: "rgba(255,255,255,0.35)",
+    indicator1: "#8b909c",
+    indicator2: "#c5c9d3"
+  };
+  function darkScheme() {
+    return typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  }
   function fitCanvas(canvas, cssWidth, cssHeight) {
     const dpr = Math.max(1, window.devicePixelRatio || 1);
     const w = Math.round(cssWidth * dpr);
@@ -2491,6 +2548,7 @@ ${this.logArea.value}` : "");
     if (!ctx) return;
     const dpr = canvas.width / cssWidth;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const COLORS2 = darkScheme() ? DARK : LIGHT;
     ctx.fillStyle = COLORS2.background;
     ctx.fillRect(0, 0, cssWidth, cssHeight);
     const area = chartArea(cssWidth, cssHeight);
@@ -2563,7 +2621,7 @@ ${this.logArea.value}` : "");
     maxValue;
     mode = "bar";
     radios = [];
-    seen = { revision: -1, mode: "", running: false, logLength: -1, dpr: 0 };
+    seen = { revision: -1, mode: "", running: false, logLength: -1, dpr: 0, dark: false };
     constructor(workspace2, item, maxValue) {
       this.item = item;
       this.maxValue = maxValue;
@@ -2607,8 +2665,9 @@ ${this.logArea.value}` : "");
     render(session2) {
       const item = this.item;
       const dpr = window.devicePixelRatio || 1;
+      const dark = darkScheme();
       const s = this.seen;
-      if (item.revision !== s.revision || this.mode !== s.mode || session2.running !== s.running || dpr !== s.dpr) {
+      if (item.revision !== s.revision || this.mode !== s.mode || session2.running !== s.running || dpr !== s.dpr || dark !== s.dark) {
         const c = item.run.counts;
         const finished = item.finished;
         const blink = Math.floor(c.steps / 10) % 2 === 0 ? 1 : 2;
@@ -2626,6 +2685,7 @@ ${this.logArea.value}` : "");
         s.mode = this.mode;
         s.running = session2.running;
         s.dpr = dpr;
+        s.dark = dark;
       }
       if (item.log.length !== s.logLength) {
         this.logArea.value = item.log.map((e) => `${clock(e.time)}  ${e.text}`).reverse().join("\n");

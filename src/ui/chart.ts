@@ -13,7 +13,7 @@ export type ChartState = {
   tickIndicator: 0 | 1 | 2;
 };
 
-const COLORS = {
+const LIGHT = {
   background: "#e9e9e9",
   axis: "#222",
   bar: "#006400",
@@ -24,6 +24,23 @@ const COLORS = {
   indicator1: "#808080",
   indicator2: "#a9a9a9",
 };
+
+const DARK: typeof LIGHT = {
+  background: "#171a21",
+  axis: "#c9cdd6",
+  bar: "#3a9d4a",
+  barDone: "#4a90d9",
+  compare: "#e0a030",
+  changed: "#e0584a",
+  outline: "rgba(255,255,255,0.35)",
+  indicator1: "#8b909c",
+  indicator2: "#c5c9d3",
+};
+
+/** True when the system asks for the dark appearance (the page follows it automatically). */
+export function darkScheme(): boolean {
+  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
 
 /** Makes the canvas sharp on high-density screens. Returns the size in CSS pixels. */
 export function fitCanvas(canvas: HTMLCanvasElement, cssWidth: number, cssHeight: number): void {
@@ -45,6 +62,7 @@ export function drawChart(canvas: HTMLCanvasElement, cssWidth: number, cssHeight
   if (!ctx) return;
   const dpr = canvas.width / cssWidth;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const COLORS = darkScheme() ? DARK : LIGHT;
   ctx.fillStyle = COLORS.background;
   ctx.fillRect(0, 0, cssWidth, cssHeight);
 

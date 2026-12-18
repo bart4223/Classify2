@@ -1,6 +1,6 @@
 import type { Session, SortItem } from "../core/index.ts";
 import { SCENARIO_DESCRIPTIONS } from "../core/index.ts";
-import { drawChart } from "./chart.ts";
+import { drawChart, darkScheme } from "./chart.ts";
 import type { PaintMode } from "./chart.ts";
 import { Panel } from "./panel.ts";
 
@@ -24,7 +24,7 @@ export class ItemPanel {
   private readonly maxValue: number;
   private mode: PaintMode = "bar";
   private readonly radios: HTMLInputElement[] = [];
-  private seen = { revision: -1, mode: "", running: false, logLength: -1, dpr: 0 };
+  private seen = { revision: -1, mode: "", running: false, logLength: -1, dpr: 0, dark: false };
 
   constructor(workspace: HTMLElement, item: SortItem, maxValue: number) {
     this.item = item;
@@ -73,8 +73,9 @@ export class ItemPanel {
   render(session: Session): void {
     const item = this.item;
     const dpr = window.devicePixelRatio || 1;
+    const dark = darkScheme();
     const s = this.seen;
-    if (item.revision !== s.revision || this.mode !== s.mode || session.running !== s.running || dpr !== s.dpr) {
+    if (item.revision !== s.revision || this.mode !== s.mode || session.running !== s.running || dpr !== s.dpr || dark !== s.dark) {
       const c = item.run.counts;
       const finished = item.finished;
       const blink = Math.floor(c.steps / 10) % 2 === 0 ? 1 : 2;
@@ -92,6 +93,7 @@ export class ItemPanel {
       s.mode = this.mode;
       s.running = session.running;
       s.dpr = dpr;
+      s.dark = dark;
     }
     if (item.log.length !== s.logLength) {
       // newest entry on top, like the old log

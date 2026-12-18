@@ -22,6 +22,7 @@ also runs as a Mac app. The old XML sample files still load unchanged.
 - "Restore on start": the app comes back with the last configuration and settings
 - The logs of all windows can be saved as a text file
 - "Modern look" checkbox: a lighter, rounded look next to the classic grey one
+- Dark appearance: both looks follow the system setting (light or dark) automatically, including the charts; there is no extra switch
 - Runs as a Mac app, with its own icon and menu
 
 ## Algorithms

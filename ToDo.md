@@ -98,6 +98,7 @@ Milestone: sample 04 (SlowSort, Bubble, Quick on the same data) runs side by sid
 - [x] Mac app polish: dock icon, application menu (Cmd+Q comes from Claude's own menu)
 - [x] Download of the log as text ("Save Log" button and `savelog` command)
 - [x] "Modern look" checkbox (rounded light look, `look classic|modern`); it is part of the restored settings
+- [x] Dark appearance that follows the system (`prefers-color-scheme`) for the classic and the modern look, charts included; no checkbox
 
 Milestone: everything can be done from the console; with "Restore on start" the app comes back as it was left.
 (Done: 135 tests plus a browser check with a fake clock and fake db, user, downloads and desktop capabilities.
