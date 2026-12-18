@@ -145,6 +145,7 @@ tick generator on, interval 5). Problems are reported with line numbers:
 - `samples/` holds the four old sample files (01 to 04, unchanged) and six new ones (05 to 10: simple sorts, the fast ones, the bubble family, worst case, a big race with eight algorithms, many duplicates). They are test data and built-in samples
 - `npm install`, `npm test`, `npm run check` (types), `npm run build`
 - UI separated (`ui.ts`, `page.html`), checked in the browser with Playwright
+- `tools/make_gifs.py` records the wiki GIFs (one per phase, 640x480) from `dist/Classify.html` with Playwright on a fake clock: `python3 tools/make_gifs.py dist/Classify.html wiki`. `wiki.md` holds the headings and image links
 - Algorithms produce a list of steps (compare, swap, write) that the UI replays. This makes
   pause, single step, speed and stepping back possible without threads.
 

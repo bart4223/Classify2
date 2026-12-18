@@ -117,5 +117,5 @@ Further wishes between the phases are added here as they come up.
 
 ## Phase 6 - Wiki
 
-- [ ] One short GIF per phase (640x480, no header), recorded with `tools/make_gifs.py`
-- [ ] English headings in `wiki.md`, matching the phase titles in this file
+- [x] One short GIF per phase (640x480, no header), recorded with `tools/make_gifs.py` (phases 1 to 5, phase 0 has none)
+- [x] English headings in `wiki.md`, matching the phase titles in this file
