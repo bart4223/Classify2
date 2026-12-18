@@ -78,6 +78,7 @@ export class ConfigPanel {
       try {
         this.xml.value = await f.text();
         this.log(`File ${f.name} opened...`);
+        this.syncEditor();
       } catch (e) {
         this.log(`Could not read ${f.name}: ${e instanceof Error ? e.message : String(e)}`);
       }
@@ -137,12 +138,19 @@ export class ConfigPanel {
     if (!s) return false;
     this.xml.value = s.xml;
     this.log(`Configuration Sample ${s.id} submitted...`);
+    this.syncEditor();
     return true;
+  }
+
+  /** Keeps an open editor in step with the text area (silently; invalid text leaves the form alone). */
+  private syncEditor(): void {
+    if (this.editorOpen) this.textToForm(true);
   }
 
   /** Puts a configuration text into the text area and loads it. Returns whether it was valid. */
   loadText(xml: string): boolean {
     this.xml.value = xml;
+    this.syncEditor();
     return this.load();
   }
 
